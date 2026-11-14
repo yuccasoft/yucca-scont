@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -27,6 +28,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.ExploreMapController;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapConfiguration;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapLocationController;
+import com.yuccasoft.yuccascont.feature.contribute.action.ContributionAction;
 import com.yuccasoft.yuccascont.feature.security.presentation.SecurityFragment;
 import com.yuccasoft.yuccascont.main.MainBottomSheetController;
 import com.yuccasoft.yuccascont.main.MainNavigationController;
@@ -60,7 +62,6 @@ public class MainActivity extends FragmentActivity {
     private FrameLayout mapContainer;
     private FrameLayout sectionContentHost;
     private TextView mapAttribution;
-    private TextView locationStatus;
     private MapView mapView;
     private ExploreMapController mapController;
     private MapLocationController locationController;
@@ -82,17 +83,34 @@ public class MainActivity extends FragmentActivity {
         mapLoading = findViewById(R.id.map_loading);
         mapError = findViewById(R.id.map_error);
         mapAttribution = findViewById(R.id.map_attribution);
-        locationStatus = findViewById(R.id.map_location_status);
         sectionContentHost = findViewById(R.id.section_content_host);
         sectionContent = findViewById(R.id.section_content);
         securitySection = findViewById(R.id.security_fragment_host);
 
         bottomSheetController = new MainBottomSheetController(this,
                 findViewById(R.id.main_bottom_sheet), sectionContent,
-                findViewById(R.id.bottom_sheet_title), savedInstanceState);
+            findViewById(R.id.bottom_sheet_title), this::onContributionActionSelected,
+            savedInstanceState);
         navigationController = new MainNavigationController(navigation, this::onSectionSelected);
         navigation.setSelectedItemId(bottomSheetController.getSelectedSection()
                 .getNavigationItemId());
+        navigation.setElevation(dp(20));
+        navigation.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                               oldLeft, oldTop, oldRight, oldBottom) ->
+                keepNavigationAboveSheet());
+        bottomSheetController.getBehavior().addBottomSheetCallback(
+                new BottomSheetBehavior.BottomSheetCallback() {
+                    @Override
+                    public void onStateChanged(View sheet, int newState) {
+                        keepNavigationAboveSheet();
+                    }
+
+                    @Override
+                    public void onSlide(View sheet, float slideOffset) {
+                        keepNavigationAboveSheet();
+                    }
+                });
+        navigation.post(this::keepNavigationAboveSheet);
 
         locationPermissionLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestMultiplePermissions(), results -> {
@@ -115,8 +133,6 @@ public class MainActivity extends FragmentActivity {
         initializeMap(savedInstanceState);
         locationController = new MapLocationController(this, this::onLocationChanged);
         findViewById(R.id.current_location_button).setOnClickListener(ignored -> requestLocation());
-        findViewById(R.id.create_event_button).setOnClickListener(ignored ->
-                navigationController.selectSection(MainSection.CONTRIBUTE));
         findViewById(R.id.map_retry_button).setOnClickListener(ignored -> retryMap());
         mapAttribution.setText(mapController == null ? getString(R.string.map_attribution)
                 : mapController.getAttribution());
@@ -247,6 +263,45 @@ public class MainActivity extends FragmentActivity {
         bottomSheetController.showSection(section, true);
     }
 
+    private void keepNavigationAboveSheet() {
+        if (navigation == null || navigation.getHeight() == 0) {
+            return;
+        }
+        if (navigation.getVisibility() != View.VISIBLE) {
+            navigation.setVisibility(View.VISIBLE);
+        }
+        if (navigation.getAlpha() != 1f) {
+            navigation.setAlpha(1f);
+        }
+        int navigationTranslationZ = dp(8);
+        if (navigation.getTranslationZ() < navigationTranslationZ) {
+            navigation.setTranslationZ(navigationTranslationZ);
+        }
+        if (navigation.getParent() instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup) navigation.getParent();
+            if (parent.getChildAt(parent.getChildCount() - 1) != navigation) {
+                navigation.bringToFront();
+            }
+        }
+        View sheet = findViewById(R.id.main_bottom_sheet);
+        ViewGroup.LayoutParams rawParams = sheet.getLayoutParams();
+        if (rawParams instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) rawParams;
+            if (params.bottomMargin != navigation.getHeight()) {
+                params.bottomMargin = navigation.getHeight();
+                sheet.setLayoutParams(params);
+            }
+        }
+    }
+
+    private void onContributionActionSelected(ContributionAction action) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(action.getTitleResourceId())
+                .setMessage(R.string.contribute_action_placeholder)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
     private void closeSecurity() {
         if (!securityVisible) {
             return;
@@ -343,15 +398,12 @@ public class MainActivity extends FragmentActivity {
             return;
         }
         mapController.showUserLocation(location);
-        locationStatus.setText(R.string.location_current_found);
-        locationStatus.setVisibility(View.VISIBLE);
     }
 
     private void requestLocation() {
         if (locationController.hasLocationPermission()) {
             if (!locationController.isLocationEnabled()) {
-                locationStatus.setText(R.string.location_services_disabled);
-                locationStatus.setVisibility(View.VISIBLE);
+                showLocationMessage(R.string.location_services_disabled);
             } else if (mapController == null || !mapController.moveToUserLocation()) {
                 startLocationUpdates();
             }
@@ -384,10 +436,8 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void showLocationDenied(boolean canRequestAgain) {
-        locationStatus.setText(R.string.location_permission_denied);
-        locationStatus.setVisibility(View.VISIBLE);
         Snackbar snackbar = Snackbar.make(findViewById(R.id.main_coordinator),
-                R.string.location_permission_denied, Snackbar.LENGTH_LONG);
+            R.string.location_permission_denied, Snackbar.LENGTH_LONG);
         if (!canRequestAgain) {
             snackbar.setAction(R.string.open_settings, ignored -> openAppSettings());
         }
@@ -396,19 +446,25 @@ public class MainActivity extends FragmentActivity {
 
     private void startLocationUpdates() {
         if (!locationController.isLocationEnabled()) {
-            locationStatus.setText(R.string.location_services_disabled);
-            locationStatus.setVisibility(View.VISIBLE);
+            showLocationMessage(R.string.location_services_disabled);
             return;
         }
-        locationStatus.setText(R.string.location_searching);
-        locationStatus.setVisibility(View.VISIBLE);
         locationController.start();
+    }
+
+    private void showLocationMessage(int messageResourceId) {
+        Snackbar.make(findViewById(R.id.main_coordinator), messageResourceId,
+                Snackbar.LENGTH_LONG).show();
     }
 
     private void openAppSettings() {
         Intent settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.fromParts("package", getPackageName(), null));
         startActivity(settings);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void updateWarning() {

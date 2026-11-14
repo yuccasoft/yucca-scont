@@ -4,7 +4,7 @@
 
 `MainActivity` owns a single `CoordinatorLayout`. A native MapLibre `MapView` fills its map container; map controls and OSM attribution are overlays. One persistent Material `BottomSheetBehavior` hosts the active section content. The four-item, icon-only `BottomNavigationView` stays attached to the bottom edge above system navigation.
 
-The sheet has a drag handle and selected-section title. It supports collapsed, half-expanded, and expanded states, and its content area uses nested scrolling. The initial Explore state is collapsed with a 190dp peek so the map remains prominent.
+The sheet has a drag handle and selected-section title. It supports collapsed, half-expanded, and expanded states, and its content area uses nested scrolling. The initial Explore state is collapsed with a 190dp peek so the map remains prominent. Expanded state fills the area from the status-bar inset down to the persistent bottom navigation. The current-location button stays at the lower-right of the exposed map when the sheet is collapsed and moves underneath it when the sheet expands. OSM attribution remains as a compact overlay above the sheet and below the navigation bar.
 
 ## Section Switching
 

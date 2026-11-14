@@ -77,58 +77,20 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clickable="false"
-        android:elevation="14dp"
+        android:elevation="10dp"
         android:focusable="false">
-
-        <TextView
-            android:id="@+id/map_attribution"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|start"
-            android:layout_marginStart="8dp"
-            android:layout_marginBottom="96dp"
-            android:background="@drawable/map_status_background"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="5dp"
-            android:textColor="@color/startup_text"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/map_location_status"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|center_horizontal"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/map_status_background"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="5dp"
-            android:textSize="12sp"
-            android:visibility="gone" />
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/current_location_button"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
-            android:layout_margin="16dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="290dp"
             android:contentDescription="@string/location_current"
             android:src="@android:drawable/ic_menu_mylocation"
             app:backgroundTint="?attr/colorSurface"
             app:tint="@color/startup_primary" />
-
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/create_event_button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="88dp"
-            android:layout_marginEnd="16dp"
-            android:contentDescription="@string/event_create"
-            android:src="@android:drawable/ic_input_add"
-            app:backgroundTint="@color/startup_primary"
-            app:tint="@color/white" />
 
         <LinearLayout
             android:id="@+id/map_loading"
@@ -176,6 +138,22 @@
                 android:text="@string/map_retry" />
         </LinearLayout>
     </FrameLayout>
+
+    <TextView
+        android:id="@+id/map_attribution"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="96dp"
+        android:background="@drawable/map_status_background"
+        android:clickable="true"
+        android:elevation="14dp"
+        android:focusable="true"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="3dp"
+        android:textColor="@color/startup_text"
+        android:textSize="10sp" />
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/security_warning"
@@ -227,7 +205,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:background="?attr/colorSurface"
-        android:elevation="16dp"
+        android:elevation="20dp"
         app:itemIconSize="24dp"
         app:labelVisibilityMode="unlabeled"
         app:menu="@menu/main_navigation" />

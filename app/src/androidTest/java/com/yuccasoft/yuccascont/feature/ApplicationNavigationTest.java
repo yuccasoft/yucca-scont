@@ -15,6 +15,7 @@ import android.service.notification.StatusBarNotification;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.Direction;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
@@ -66,13 +67,14 @@ public class ApplicationNavigationTest {
     }
 
     @Test
-    public void mapIsHomeAndEventButtonOpensContributeSection() {
-        UiObject2 createButton = device.findObject(By.res(context.getPackageName(),
-            "create_event_button"));
-        assertNotNull(createButton);
-        createButton.click();
-        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
-            "contribute_placeholder")), 10000));
+    public void mapIsHomeAndContributeTabOpensMissions() {
+        UiObject2 contributeTab = device.findObject(By.res(context.getPackageName(),
+                "nav_contribute"));
+        assertNotNull(contributeTab);
+        contributeTab.click();
+        expandSheet();
+        assertNotNull(device.wait(Until.findObject(By.text(
+                context.getString(R.string.contribute_missions_title))), 10000));
     }
 
     @Test
@@ -97,7 +99,7 @@ public class ApplicationNavigationTest {
         assertNotNull(device.findObject(By.res(context.getPackageName(), "map_attribution")));
         device.findObject(By.res(context.getPackageName(), "nav_contribute")).click();
         assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
-            "contribute_placeholder")), 10000));
+            "contribute_missions_title")), 10000));
         assertNotNull(device.findObject(By.res(context.getPackageName(), "map_attribution")));
         device.findObject(By.res(context.getPackageName(), "nav_business")).click();
         assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
@@ -145,6 +147,52 @@ public class ApplicationNavigationTest {
         Rect recollapsedBounds = handle.getVisibleBounds();
         assertTrue(recollapsedBounds.top > expandedBounds.top);
     }
+
+    @Test
+    public void allNavigationItemsRemainVisibleWhenSheetIsExpanded() {
+        expandSheet();
+        String[] navigationIds = {"nav_explore", "nav_profile", "nav_contribute", "nav_business"};
+        for (String navigationId : navigationIds) {
+            UiObject2 item = device.findObject(By.res(context.getPackageName(), navigationId));
+            assertNotNull(item);
+            assertTrue(item.getVisibleBounds().height() > 0);
+        }
+    }
+
+        @Test
+        public void contributeShowsSummaryActionsMissionsAndMoreCatalogWithoutReplacingMap() {
+        UiObject2 attribution = device.findObject(By.res(context.getPackageName(),
+            "map_attribution"));
+        device.findObject(By.res(context.getPackageName(), "nav_contribute")).click();
+        expandSheet();
+
+        assertNotNull(device.wait(Until.findObject(By.text(
+            context.getString(R.string.contribute_missions_title))), 10000));
+        assertNotNull(device.findObject(By.text(context.getString(
+            R.string.contribute_missions_description))));
+        assertEquals(3, device.findObjects(By.res(context.getPackageName(), "mission_title")).size());
+        assertTrue(device.findObjects(By.res(context.getPackageName(),
+            "contribution_action_title")).size() >= 5);
+
+        UiObject2 traffic = device.findObject(By.text(context.getString(R.string.action_traffic)));
+        traffic.click();
+        assertNotNull(device.wait(Until.findObject(By.text(
+            context.getString(R.string.contribute_action_placeholder))), 10000));
+        device.pressBack();
+
+        device.findObject(By.res(context.getPackageName(), "contribution_action_list"))
+            .scroll(Direction.RIGHT, 0.8f);
+        UiObject2 more = device.findObject(By.text(context.getString(R.string.action_more)));
+        assertNotNull(more);
+        more.click();
+        assertNotNull(device.wait(Until.findObject(By.text(
+            context.getString(R.string.more_actions_title))), 10000));
+        assertNotNull(device.findObject(By.text(context.getString(R.string.action_road_closure))));
+        device.findObject(By.text(context.getString(R.string.action_road_closure))).click();
+        assertNotNull(device.wait(Until.findObject(By.text(
+            context.getString(R.string.contribute_action_placeholder))), 10000));
+        assertNotNull(attribution);
+        }
 
     @Test
     public void securityNotificationUsesChannelAndDeepLinksToError() throws Exception {

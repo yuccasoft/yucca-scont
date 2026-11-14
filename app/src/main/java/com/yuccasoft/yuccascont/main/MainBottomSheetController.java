@@ -8,6 +8,8 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.yuccasoft.yuccascont.feature.contribute.action.ContributionAction;
+import com.yuccasoft.yuccascont.feature.contribute.ui.ContributeSheetController;
 import com.yuccasoft.yuccascont.MainActivity;
 import com.yuccasoft.yuccascont.R;
 
@@ -19,19 +21,22 @@ public final class MainBottomSheetController {
     private final BottomSheetBehavior<View> behavior;
     private final FrameLayout contentHost;
     private final TextView titleView;
+    private final ContributeSheetController.ActionListener contributionActionListener;
+    private ContributeSheetController contributeController;
     private MainSection selectedSection = MainSection.EXPLORE;
     private int transitionToken;
 
     public MainBottomSheetController(Activity activity, View sheet, FrameLayout contentHost,
-                                     TextView titleView, Bundle savedInstanceState) {
+                                     TextView titleView,
+                                     ContributeSheetController.ActionListener actionListener,
+                                     Bundle savedInstanceState) {
         this.activity = activity;
         this.behavior = BottomSheetBehavior.from(sheet);
         this.contentHost = contentHost;
         this.titleView = titleView;
+        contributionActionListener = actionListener;
         behavior.setFitToContents(false);
-        int expandedOffset = Math.min(dp(144), Math.max(dp(72), Math.round(
-            activity.getResources().getDisplayMetrics().heightPixels * 0.16f)));
-        behavior.setExpandedOffset(expandedOffset);
+        behavior.setExpandedOffset(0);
         behavior.setHalfExpandedRatio(0.55f);
         behavior.setPeekHeight(dp(190), false);
         behavior.setDraggable(true);
@@ -78,6 +83,10 @@ public final class MainBottomSheetController {
             if (token != transitionToken) {
                 return;
             }
+            if (contributeController != null) {
+                contributeController.destroy();
+                contributeController = null;
+            }
             contentHost.removeAllViews();
             View content = LayoutInflater.from(activity).inflate(
                     section.getLayoutResourceId(), contentHost, false);
@@ -89,6 +98,9 @@ public final class MainBottomSheetController {
             if (section == MainSection.PROFILE) {
                 content.findViewById(R.id.profile_security_button).setOnClickListener(
                         ignored -> ((MainActivity) activity).openSecurity(null));
+            } else if (section == MainSection.CONTRIBUTE) {
+                contributeController = new ContributeSheetController(activity, content,
+                        contributionActionListener);
             }
         };
         if (animate && contentHost.getChildCount() > 0) {
