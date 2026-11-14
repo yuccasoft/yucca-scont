@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#1565C0</color>
+    <color name="primary_dark">#0D47A1</color>
+    <color name="accent">#FF9800</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="startup_background">#F7F9F6</color>
+    <color name="startup_primary">#1D594A</color>
+    <color name="startup_text">#182B26</color>
+    <color name="startup_secondary_text">#566A62</color>
+    <color name="launcher_background">#163D34</color>
+    <color name="launcher_leaf_primary">#DDEB74</color>
+    <color name="launcher_leaf_secondary">#FFFFFF</color>
+    <color name="map_placeholder_start">#E4EEE6</color>
+    <color name="map_placeholder_middle">#D8E6DD</color>
+    <color name="map_placeholder_end">#EEF0E4</color>
+</resources>

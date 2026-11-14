@@ -1,0 +1,20 @@
+{
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"gradle.debug": false,
+		"gradle.autoDetect": "on",
+		"gradle.nestedProjects": false
+	},
+	"extensions": {
+		"recommendations": [
+			"vscjava.vscode-gradle",
+			"christian-kohler.npm-intellisense",
+			"rioj7.command-variable",
+			"theumletteam.umlet"
+		]
+	}
+}

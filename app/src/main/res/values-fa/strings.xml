@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yuccasoft</string>
+    <string name="welcome_message">به یوکاسافت خوش آمدید</string>
+    <string name="startup_tagline">کشف کنید. به اشتراک بگذارید. ارتباط برقرار کنید.</string>
+    <string name="startup_starting">در حال راه‌اندازی یوکاسافت...</string>
+    <string name="startup_checking_device">در حال بررسی دستگاه...</string>
+    <string name="startup_generating_key">در حال ساخت هویت دستگاه...</string>
+    <string name="startup_loading_key">در حال بارگذاری هویت دستگاه...</string>
+    <string name="startup_collecting_device_info">در حال آماده‌سازی ثبت دستگاه...</string>
+    <string name="startup_generating_csr">در حال آماده‌سازی ثبت امن...</string>
+    <string name="startup_requesting_certificate">درخواست گواهی دستگاه...</string>
+    <string name="startup_validating_certificate">در حال بررسی گواهی دستگاه...</string>
+    <string name="startup_saving_certificate">در حال ذخیرهٔ هویت دستگاه...</string>
+    <string name="startup_initializing_security">در حال راه‌اندازی سرویس‌های امنیت...</string>
+    <string name="startup_loading_configuration">در حال بارگذاری تنظیمات...</string>
+    <string name="startup_checking_connection">در حال اتصال به سرویس‌ها...</string>
+    <string name="startup_ready">آماده</string>
+    <string name="startup_error">راه‌اندازی برنامه ممکن نشد</string>
+    <string name="startup_retry">تلاش دوباره</string>
+    <string name="nav_explore">کاوش</string>
+    <string name="nav_security">امنیت</string>
+    <string name="security_screen_title">امنیت</string>
+    <string name="security_warning">امنیت دستگاه نیاز به بررسی دارد. برای دیدن مشکل، بخش امنیت را باز کنید.</string>
+    <string name="security_notification_permission_warning">اعلان‌های امنیتی مسدود هستند. آن‌ها را در تنظیمات فعال کنید.</string>
+    <string name="security_open">باز کردن</string>
+    <string name="notification_settings">تنظیمات اعلان</string>
+    <string name="security_error_title">راه‌اندازی امنیت ناموفق بود</string>
+    <string name="security_error_description">امنیت دستگاه نیاز به بررسی دارد. راه‌اندازی را دوباره امتحان کنید یا راهنمای بازیابی را ببینید.</string>
+    <string name="security_error_key_description">کلید هویت دستگاه در دسترس نیست. بارگذاری را دوباره امتحان کنید؛ اگر کلید باطل شده باشد، بازیابی هویت لازم است.</string>
+    <string name="security_error_invalidated_description">کلید موجود دستگاه بازیابی‌پذیر نیست. برای بازیابی هویت با پشتیبانی تماس بگیرید. کلید جایگزینی ساخته نشده است.</string>
+    <string name="security_error_certificate_description">گواهی دستگاه وجود ندارد، معتبر نیست یا منقضی شده است. اعتبارسنجی یا ثبت گواهی را دوباره امتحان کنید.</string>
+    <string name="security_error_issuer_description">صادرکنندهٔ گواهی در این ساخت در دسترس نیست. پس از پیکربندی ثبت گواهی دوباره تلاش کنید.</string>
+    <string name="security_error_recovery_required">بازیابی هویت لازم است</string>
+    <string name="security_error_category_key">کلید دستگاه</string>
+    <string name="security_error_category_certificate">گواهی</string>
+    <string name="security_error_category_issuer">صادرکنندهٔ گواهی</string>
+    <string name="security_error_category_initialization">راه‌اندازی امنیت</string>
+    <string name="security_retry">تلاش دوباره برای راه‌اندازی</string>
+    <string name="security_refresh">به‌روزرسانی اطلاعات</string>
+    <string name="security_retry_later">بعداً دوباره تلاش کنید</string>
+    <string name="security_validate_certificate">اعتبارسنجی گواهی</string>
+    <string name="security_error_meta_format">%1$s · %2$s · %3$s
+پیشنهاد: %4$s</string>
+    <string name="security_device_identity">هویت دستگاه و گواهی</string>
+    <string name="security_service_status">وضعیت سرویس امنیت</string>
+    <string name="security_loading">در حال بارگذاری اطلاعات امنیت...</string>
+    <string name="security_status_ready">آماده</string>
+    <string name="security_status_initializing">در حال راه‌اندازی</string>
+    <string name="security_status_error">خطا</string>
+    <string name="security_status_unavailable">در دسترس نیست</string>
+    <string name="security_certificate_missing">گواهی دستگاه موجود نیست</string>
+    <string name="security_certificate_expired">منقضی‌شده یا هنوز معتبر نیست</string>
+    <string name="security_certificate_unvalidated">در این نشست اعتبارسنجی نشده</string>
+    <string name="security_value_unavailable">در دسترس نیست</string>
+    <string name="security_key_alias">نام مستعار کلید: %1$s</string>
+    <string name="security_key_hardware_backed">محافظت‌شده با سخت‌افزار</string>
+    <string name="security_key_software_backed">محافظت نرم‌افزاری</string>
+    <string name="security_identity_format">شناسهٔ نصب: %1$s
+کلید دستگاه: %2$s
+اثر انگشت SHA-256 کلید عمومی: %3$s
+کلید: %4$s، %5$d بیت
+%6$s
+ایجاد: %7$s
+کی‌استور: %8$s
+گواهی: %9$s
+%10$s</string>
+    <string name="security_status_format">وضعیت کلی: %1$s
+کلید دستگاه: %2$s
+اعتبار گواهی: %3$s
+سرویس امضا: %4$s
+سرویس رمزنگاری: %5$s</string>
+    <string name="security_certificate_details_format">شماره سریال: %1$s
+موضوع: %2$s
+صادرکننده: %3$s
+اعتبار از: %4$s
+اعتبار تا: %5$s
+روزهای باقی‌مانده: %6$d · گواهی‌های زنجیره: %7$d</string>
+    <string name="security_notification_title">راه‌اندازی امنیت ناموفق بود</string>
+    <string name="security_notification_message">امنیت دستگاه نیاز به بررسی دارد. برای رفع مشکل، بخش امنیت را باز کنید.</string>
+    <string name="security_notification_channel">هشدارهای امنیتی</string>
+    <string name="security_notification_channel_description">هشدارهای عملی دربارهٔ هویت دستگاه و راه‌اندازی امنیت.</string>
+    <string name="map_loading">در حال بارگذاری نقشه…</string>
+    <string name="map_error_message">نقشه بارگذاری نشد. اتصال را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="map_retry">تلاش دوباره</string>
+    <string name="map_attribution">© مشارکت‌کنندگان OpenStreetMap</string>
+    <string name="location_not_requested">برای اشتراک‌گذاری مکان فعلی با برنامه، دکمهٔ مکان را لمس کنید.</string>
+    <string name="location_searching">در حال یافتن مکان فعلی...</string>
+    <string name="location_current_found">مکان فعلی پیدا شد</string>
+    <string name="location_permission_denied">مجوز مکان خاموش است. همچنان می‌توانید کاوش کنید؛ در صورت نیاز آن را از تنظیمات برنامه فعال کنید.</string>
+    <string name="location_permission_rationale">مکان شما برای مرکز کردن نقشه و نمایش موقعیتتان استفاده می‌شود. دسترسی فقط هنگام باز بودن بخش کاوش فعال است.</string>
+    <string name="location_continue">ادامه</string>
+    <string name="location_services_disabled">خدمات مکان‌یابی خاموش است. همچنان می‌توانید نقشه را ببینید.</string>
+    <string name="location_current">نمایش مکان فعلی</string>
+    <string name="event_create">ساخت رویداد</string>
+    <string name="event_placeholder">ساخت رویداد در به‌روزرسانی آینده فعال می‌شود.</string>
+    <string name="back_to_explore">بازگشت به کاوش</string>
+    <string name="open_settings">تنظیمات</string>
+</resources>

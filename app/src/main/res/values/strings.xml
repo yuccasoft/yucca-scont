@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yuccasoft</string>
+    <string name="welcome_message">Welcome to Yucca Scont</string>
+    <string name="startup_tagline">Discover. Share. Connect.</string>
+    <string name="startup_starting">Starting Yuccasoft...</string>
+    <string name="startup_checking_device">Checking device...</string>
+    <string name="startup_generating_key">Creating device identity...</string>
+    <string name="startup_loading_key">Loading device identity...</string>
+    <string name="startup_collecting_device_info">Preparing device enrollment...</string>
+    <string name="startup_generating_csr">Preparing secure enrollment...</string>
+    <string name="startup_requesting_certificate">Requesting device certificate...</string>
+    <string name="startup_validating_certificate">Verifying device certificate...</string>
+    <string name="startup_saving_certificate">Saving device identity...</string>
+    <string name="startup_initializing_security">Starting security services...</string>
+    <string name="startup_loading_configuration">Loading configuration...</string>
+    <string name="startup_checking_connection">Connecting to services...</string>
+    <string name="startup_ready">Ready</string>
+    <string name="startup_error">Unable to initialize the application</string>
+    <string name="startup_retry">Try again</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_security">Security</string>
+    <string name="security_screen_title">Security</string>
+    <string name="security_warning">Device security needs attention. Open Security to review the issue.</string>
+    <string name="security_notification_permission_warning">Security alerts are blocked. Enable notifications in settings.</string>
+    <string name="security_open">Open</string>
+    <string name="notification_settings">Notification settings</string>
+    <string name="security_error_title">Security initialization failed</string>
+    <string name="security_error_description">Your device security requires attention. Retry initialization or review the recovery guidance.</string>
+    <string name="security_error_key_description">The device identity key is unavailable. Retry loading it; if invalidated, identity recovery is required.</string>
+    <string name="security_error_invalidated_description">The existing device key cannot be recovered. Contact support for an explicit identity recovery process. No replacement key was created.</string>
+    <string name="security_error_certificate_description">The device certificate is missing, invalid, or expired. Retry validation or enrollment.</string>
+    <string name="security_error_issuer_description">The certificate issuer is unavailable for this build. Retry when enrollment is configured.</string>
+    <string name="security_error_recovery_required">Identity recovery required</string>
+    <string name="security_error_category_key">Device key</string>
+    <string name="security_error_category_certificate">Certificate</string>
+    <string name="security_error_category_issuer">Certificate issuer</string>
+    <string name="security_error_category_initialization">Security initialization</string>
+    <string name="security_retry">Retry initialization</string>
+    <string name="security_refresh">Refresh information</string>
+    <string name="security_retry_later">Retry later</string>
+    <string name="security_validate_certificate">Validate certificate</string>
+    <string name="security_error_meta_format">%1$s · %2$s · %3$s
+Recommended: %4$s</string>
+    <string name="security_device_identity">Device identity and certificate</string>
+    <string name="security_service_status">Security service status</string>
+    <string name="security_loading">Loading security information...</string>
+    <string name="security_status_ready">READY</string>
+    <string name="security_status_initializing">INITIALIZING</string>
+    <string name="security_status_error">ERROR</string>
+    <string name="security_status_unavailable">UNAVAILABLE</string>
+    <string name="security_certificate_missing">No device certificate</string>
+    <string name="security_certificate_expired">Expired or not yet valid</string>
+    <string name="security_certificate_unvalidated">Not validated in this session</string>
+    <string name="security_value_unavailable">Unavailable</string>
+    <string name="security_key_alias">Key alias: %1$s</string>
+    <string name="security_key_hardware_backed">Hardware-backed</string>
+    <string name="security_key_software_backed">Software-backed</string>
+    <string name="security_identity_format">Installation ID: %1$s
+Device key: %2$s
+Public key SHA-256: %3$s
+Key: %4$s, %5$d-bit
+%6$s
+Created: %7$s
+Keystore: %8$s
+Certificate: %9$s
+%10$s</string>
+    <string name="security_status_format">Overall: %1$s
+Device key: %2$s
+Certificate validation: %3$s
+Signing service: %4$s
+Encryption service: %5$s</string>
+    <string name="security_certificate_details_format">Serial: %1$s
+Subject: %2$s
+Issuer: %3$s
+Valid from: %4$s
+Valid until: %5$s
+Remaining days: %6$d · Chain certificates: %7$d</string>
+    <string name="security_notification_title">Security Initialization Failed</string>
+    <string name="security_notification_message">Your device security requires attention. Open Security settings to resolve the issue.</string>
+    <string name="security_notification_channel">Security Alerts</string>
+    <string name="security_notification_channel_description">Actionable alerts about device identity and security initialization.</string>
+    <string name="map_loading">Loading map…</string>
+    <string name="map_error_message">The map could not load. Check your connection and try again.</string>
+    <string name="map_retry">Retry</string>
+    <string name="map_attribution">© OpenStreetMap contributors</string>
+    <string name="location_not_requested">Tap the location button to share your current location with this app.</string>
+    <string name="location_searching">Finding your current location...</string>
+    <string name="location_current_found">Current location found</string>
+    <string name="location_permission_denied">Location permission is off. You can still explore; enable it in app settings when needed.</string>
+    <string name="location_permission_rationale">Your location helps center the map and show your position. It is only accessed while Explore is open.</string>
+    <string name="location_continue">Continue</string>
+    <string name="location_services_disabled">Location services are off. You can still explore the map.</string>
+    <string name="location_current">Show current location</string>
+    <string name="event_create">Create event</string>
+    <string name="event_placeholder">Event creation will be available in a future update.</string>
+    <string name="back_to_explore">Back to Explore</string>
+    <string name="open_settings">Settings</string>
+</resources>

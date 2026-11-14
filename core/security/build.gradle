@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'com.yuccasoft.yuccascont.security'
+    compileSdk 36
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    defaultConfig {
+        minSdk 23
+    }
+
+    buildTypes {
+        debug {
+            buildConfigField 'boolean', 'TEST_ISSUER_ENABLED', 'true'
+        }
+        release {
+            buildConfigField 'boolean', 'TEST_ISSUER_ENABLED', 'false'
+        }
+    }
+
+    sourceSets {
+        debug {
+            assets.srcDirs = ['src/debug/assets']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.80'
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.80'
+    testImplementation 'junit:junit:4.13.2'
+}
