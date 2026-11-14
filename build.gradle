@@ -4,5 +4,6 @@ plugins {
 }
 
 ext {
+    mapLibreAndroidArtifact = 'android-sdk-opengl'
     mapLibreAndroidVersion = '13.5.4'
 }

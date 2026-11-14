@@ -9,6 +9,7 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.app.KeyguardManager;
 import android.os.Build;
+import android.graphics.Rect;
 import android.service.notification.StatusBarNotification;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -53,7 +54,7 @@ public class ApplicationNavigationTest {
         executeShell("cmd statusbar collapse");
         device.waitForIdle();
         UiObject2 map = device.wait(Until.findObject(By.res(context.getPackageName(),
-                "create_event_button")), 15000);
+            "map_view")), 15000);
         if (map == null) {
             StringBuilder visibleViews = new StringBuilder();
             for (UiObject2 object : device.findObjects(By.pkg(context.getPackageName()))) {
@@ -65,17 +66,17 @@ public class ApplicationNavigationTest {
     }
 
     @Test
-    public void mapIsHomeAndEventButtonOpensPlaceholder() {
+    public void mapIsHomeAndEventButtonOpensContributeSection() {
         UiObject2 createButton = device.findObject(By.res(context.getPackageName(),
             "create_event_button"));
         assertNotNull(createButton);
         createButton.click();
-        assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.event_placeholder))), 10000));
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+            "contribute_placeholder")), 10000));
     }
 
-        @Test
-        public void exploreShowsNativeMapAndAttributionBeforeLocationIsRequested() {
+    @Test
+    public void exploreShowsNativeMapAndAttributionBeforeLocationIsRequested() {
         assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(), "map_view")),
             10000));
         UiObject2 attribution = device.findObject(By.res(context.getPackageName(),
@@ -86,13 +87,63 @@ public class ApplicationNavigationTest {
         }
 
     @Test
-    public void securityTabOpensSecurityManagement() {
-        UiObject2 securityTab = device.findObject(By.res(context.getPackageName(), "nav_security"));
-        assertNotNull(securityTab);
-        securityTab.click();
+        public void navigationChangesSheetContentWithoutRemovingMap() {
+        UiObject2 map = device.findObject(By.res(context.getPackageName(), "map_view"));
+        assertNotNull(map);
+        device.findObject(By.res(context.getPackageName(), "nav_profile")).click();
+        expandSheet();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+            "profile_placeholder")), 10000));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "map_attribution")));
+        device.findObject(By.res(context.getPackageName(), "nav_contribute")).click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+            "contribute_placeholder")), 10000));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "map_attribution")));
+        device.findObject(By.res(context.getPackageName(), "nav_business")).click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+            "business_placeholder")), 10000));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "map_attribution")));
+        }
+
+        @Test
+        public void profileOpensSecurityManagementInsideSheet() {
+        device.findObject(By.res(context.getPackageName(), "nav_profile")).click();
+            expandSheet();
+        UiObject2 securityAction = device.wait(Until.findObject(By.res(context.getPackageName(),
+            "profile_security_button")), 10000);
+        assertNotNull(securityAction);
+        securityAction.click();
         assertNotNull(device.wait(Until.findObject(
                 By.res(context.getPackageName(), "security_screen_title")), 10000));
         assertNotNull(device.findObject(By.res(context.getPackageName(), "security_status_details")));
+    }
+
+    private void expandSheet() {
+        Rect bounds = device.findObject(By.res(context.getPackageName(),
+                "bottom_sheet_handle")).getVisibleBounds();
+        device.swipe(bounds.centerX(), bounds.centerY(), bounds.centerX(),
+                Math.max(140, bounds.centerY() - device.getDisplayHeight() / 2), 20);
+        device.waitForIdle();
+    }
+
+    @Test
+    public void bottomSheetDragsAndBackCollapsesIt() {
+        UiObject2 handle = device.findObject(By.res(context.getPackageName(),
+                "bottom_sheet_handle"));
+        assertNotNull(handle);
+        Rect collapsedBounds = handle.getVisibleBounds();
+        int centerX = collapsedBounds.centerX();
+        int centerY = collapsedBounds.centerY();
+        int expandedY = Math.max(140, centerY - device.getDisplayHeight() / 2);
+        device.swipe(centerX, centerY, centerX, expandedY, 20);
+        device.waitForIdle();
+        Rect expandedBounds = handle.getVisibleBounds();
+        assertTrue(expandedBounds.top < collapsedBounds.top);
+
+        device.pressBack();
+        device.waitForIdle();
+        Rect recollapsedBounds = handle.getVisibleBounds();
+        assertTrue(recollapsedBounds.top > expandedBounds.top);
     }
 
     @Test

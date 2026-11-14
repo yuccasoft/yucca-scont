@@ -20,6 +20,15 @@
     <string name="startup_retry">Try again</string>
     <string name="nav_explore">Explore</string>
     <string name="nav_security">Security</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_contribute">Contribute</string>
+    <string name="nav_business">Business</string>
+    <string name="explore_sheet_heading">Your map is ready</string>
+    <string name="explore_sheet_body">Explore the map while Yuccasoft discovery features take shape.</string>
+    <string name="profile_placeholder">Your profile details will appear here.</string>
+    <string name="contribute_placeholder">Community contributions will be available here.</string>
+    <string name="business_placeholder">Business profiles and tools will be available here.</string>
+    <string name="security_manage">Security settings</string>
     <string name="security_screen_title">Security</string>
     <string name="security_warning">Device security needs attention. Open Security to review the issue.</string>
     <string name="security_notification_permission_warning">Security alerts are blocked. Enable notifications in settings.</string>

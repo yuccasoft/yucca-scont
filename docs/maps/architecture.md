@@ -10,6 +10,8 @@ Explore's native map is isolated under `app/src/main/java/com/yuccasoft/yuccasco
 - `MapLocationController` requests foreground location updates only after permission is granted and removes the listener when Explore stops.
 - `MapMarkerManager` owns event and user-location markers independently of screen UI and event data retrieval.
 
+The app uses MapLibre Android SDK `13.5.4` with its official OpenGL artifact. The generic Vulkan artifact marks Vulkan as a required device feature; selecting OpenGL preserves the existing `minSdk 23` device range.
+
 Explore constructs the MapView only after MapLibre is initialized. The Fragment forwards `onCreate`, `onStart`, `onResume`, `onPause`, `onStop`, `onDestroyView`, `onLowMemory`, and `onSaveInstanceState` to the map controller. Destroying a Fragment view destroys that MapView; a recreated view gets one fresh instance.
 
 The map uses a local raster style, so no remote style document or provider credentials are required. Provider URL and attribution are supplied by the provider implementation, not spread through the Explore layout. A future vector provider can supply a corresponding style-generation implementation while keeping the UI and location controls unchanged.

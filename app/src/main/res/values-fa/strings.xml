@@ -20,6 +20,15 @@
     <string name="startup_retry">تلاش دوباره</string>
     <string name="nav_explore">کاوش</string>
     <string name="nav_security">امنیت</string>
+    <string name="nav_profile">نمایه</string>
+    <string name="nav_contribute">مشارکت</string>
+    <string name="nav_business">کسب‌وکار</string>
+    <string name="explore_sheet_heading">نقشهٔ شما آماده است</string>
+    <string name="explore_sheet_body">در حالی که امکانات کاوش یوکاسافت آماده می‌شوند، نقشه را ببینید.</string>
+    <string name="profile_placeholder">جزئیات نمایهٔ شما اینجا نمایش داده می‌شود.</string>
+    <string name="contribute_placeholder">مشارکت‌های اجتماعی در آینده در این بخش نمایش داده می‌شوند.</string>
+    <string name="business_placeholder">نمایه‌ها و ابزارهای کسب‌وکار در آینده در این بخش نمایش داده می‌شوند.</string>
+    <string name="security_manage">تنظیمات امنیت</string>
     <string name="security_screen_title">امنیت</string>
     <string name="security_warning">امنیت دستگاه نیاز به بررسی دارد. برای دیدن مشکل، بخش امنیت را باز کنید.</string>
     <string name="security_notification_permission_warning">اعلان‌های امنیتی مسدود هستند. آن‌ها را در تنظیمات فعال کنید.</string>

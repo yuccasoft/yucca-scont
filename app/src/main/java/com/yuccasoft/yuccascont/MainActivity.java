@@ -1,28 +1,41 @@
 package com.yuccasoft.yuccascont;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.location.Location;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
-import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.yuccasoft.yuccascont.feature.explore.presentation.EventCreationFragment;
-import com.yuccasoft.yuccascont.feature.explore.presentation.ExploreFragment;
+import com.yuccasoft.yuccascont.feature.explore.presentation.map.ExploreMapController;
+import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapConfiguration;
+import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapLocationController;
 import com.yuccasoft.yuccascont.feature.security.presentation.SecurityFragment;
+import com.yuccasoft.yuccascont.main.MainBottomSheetController;
+import com.yuccasoft.yuccascont.main.MainNavigationController;
+import com.yuccasoft.yuccascont.main.MainSection;
 import com.yuccasoft.yuccascont.notification.SecurityErrorRecord;
 import com.yuccasoft.yuccascont.notification.SecurityErrorRepository;
 import com.yuccasoft.yuccascont.notification.SecurityNotificationManager;
+
+import org.maplibre.android.maps.MapView;
 
 import java.util.List;
 
@@ -32,14 +45,30 @@ public class MainActivity extends FragmentActivity {
     private static final String EXTRA_ERROR_ID = SecurityNotificationManager.EXTRA_ERROR_ID;
     private static final String PERMISSION_PREFS = "notification_permission";
     private static final String REQUESTED_BEFORE = "requested_before";
+    private static final String LOCATION_PREFS = "location_permission";
+    private static final String LOCATION_REQUESTED_BEFORE = "requested_before";
+    private static final String STATE_SECURITY_VISIBLE = "security_visible";
 
     private BottomNavigationView navigation;
     private View warningCard;
     private TextView warningText;
     private View notificationSettingsAction;
+    private View mapLoading;
+    private View mapError;
+    private View securitySection;
+    private FrameLayout sectionContent;
+    private FrameLayout mapContainer;
+    private FrameLayout sectionContentHost;
+    private TextView mapAttribution;
+    private TextView locationStatus;
+    private MapView mapView;
+    private ExploreMapController mapController;
+    private MapLocationController locationController;
+    private MainBottomSheetController bottomSheetController;
+    private MainNavigationController navigationController;
     private ActivityResultLauncher<String> notificationPermissionLauncher;
-    private String currentDestination = "";
-    private boolean showingEventCreation;
+    private ActivityResultLauncher<String[]> locationPermissionLauncher;
+    private boolean securityVisible;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,7 +78,32 @@ public class MainActivity extends FragmentActivity {
         warningCard = findViewById(R.id.security_warning);
         warningText = findViewById(R.id.security_warning_text);
         notificationSettingsAction = findViewById(R.id.notification_settings_action);
-        getSupportFragmentManager().addOnBackStackChangedListener(this::updateDestinationFromBackStack);
+        mapContainer = findViewById(R.id.map_container);
+        mapLoading = findViewById(R.id.map_loading);
+        mapError = findViewById(R.id.map_error);
+        mapAttribution = findViewById(R.id.map_attribution);
+        locationStatus = findViewById(R.id.map_location_status);
+        sectionContentHost = findViewById(R.id.section_content_host);
+        sectionContent = findViewById(R.id.section_content);
+        securitySection = findViewById(R.id.security_fragment_host);
+
+        bottomSheetController = new MainBottomSheetController(this,
+                findViewById(R.id.main_bottom_sheet), sectionContent,
+                findViewById(R.id.bottom_sheet_title), savedInstanceState);
+        navigationController = new MainNavigationController(navigation, this::onSectionSelected);
+        navigation.setSelectedItemId(bottomSheetController.getSelectedSection()
+                .getNavigationItemId());
+
+        locationPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestMultiplePermissions(), results -> {
+                    boolean granted = Boolean.TRUE.equals(results.get(Manifest.permission.ACCESS_FINE_LOCATION))
+                            || Boolean.TRUE.equals(results.get(Manifest.permission.ACCESS_COARSE_LOCATION));
+                    if (granted) {
+                        startLocationUpdates();
+                    } else {
+                        showLocationDenied(shouldShowLocationRationale());
+                    }
+                });
         notificationPermissionLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(), granted -> {
                     if (granted) {
@@ -57,38 +111,111 @@ public class MainActivity extends FragmentActivity {
                     }
                     updateWarning();
                 });
-        navigation.setOnItemSelectedListener(item -> {
-            if (item.getItemId() == R.id.nav_security) {
-                navigateToSecurity(null);
-            } else {
-                navigateToExplore();
-            }
-            return true;
-        });
-        findViewById(R.id.security_warning_action).setOnClickListener(ignored ->
-                navigateToSecurity(null));
+
+        initializeMap(savedInstanceState);
+        locationController = new MapLocationController(this, this::onLocationChanged);
+        findViewById(R.id.current_location_button).setOnClickListener(ignored -> requestLocation());
+        findViewById(R.id.create_event_button).setOnClickListener(ignored ->
+                navigationController.selectSection(MainSection.CONTRIBUTE));
+        findViewById(R.id.map_retry_button).setOnClickListener(ignored -> retryMap());
+        mapAttribution.setText(mapController == null ? getString(R.string.map_attribution)
+                : mapController.getAttribution());
+        mapAttribution.setOnClickListener(ignored -> startActivity(new Intent(Intent.ACTION_VIEW,
+                Uri.parse(mapController == null ? "https://www.openstreetmap.org/copyright"
+                        : mapController.getAttributionUrl()))));
+        findViewById(R.id.security_warning_action).setOnClickListener(ignored -> openSecurity(null));
         notificationSettingsAction.setOnClickListener(ignored -> openNotificationSettings());
+
+        securityVisible = savedInstanceState != null
+                && savedInstanceState.getBoolean(STATE_SECURITY_VISIBLE, false);
+        if (securityVisible) {
+            sectionContent.setVisibility(View.GONE);
+            securitySection.setVisibility(View.VISIBLE);
+            bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+        } else {
+            securitySection.setVisibility(View.GONE);
+        }
         if (savedInstanceState == null) {
             String errorId = getIntent().getStringExtra(EXTRA_ERROR_ID);
             if (DESTINATION_SECURITY.equals(getIntent().getStringExtra(EXTRA_DESTINATION))
                     || errorId != null) {
-                navigateToSecurity(errorId);
-            } else {
-                navigateToExplore();
+                openSecurity(errorId);
             }
-        } else {
-            Fragment current = getSupportFragmentManager().findFragmentById(R.id.main_fragment_host);
-            currentDestination = current instanceof SecurityFragment ? DESTINATION_SECURITY : "explore";
-            navigation.getMenu().findItem(current instanceof SecurityFragment
-                    ? R.id.nav_security : R.id.nav_explore).setChecked(true);
         }
+        installBackBehavior();
         requestNotificationPermissionOnce();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (mapController != null) {
+            mapController.onResume();
+        }
         updateWarning();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (mapController != null) {
+            mapController.onStart();
+        }
+        if (locationController != null && locationController.hasLocationPermission()) {
+            startLocationUpdates();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (mapController != null) {
+            mapController.onPause();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        if (locationController != null) {
+            locationController.stop();
+        }
+        if (mapController != null) {
+            mapController.onStop();
+        }
+        super.onStop();
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        if (mapController != null) {
+            mapController.onLowMemory();
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        if (mapController != null) {
+            mapController.onSaveInstanceState(outState);
+        }
+        if (bottomSheetController != null) {
+            bottomSheetController.saveState(outState);
+        }
+        outState.putBoolean(STATE_SECURITY_VISIBLE, securityVisible);
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (locationController != null) {
+            locationController.stop();
+        }
+        if (mapController != null) {
+            mapController.onDestroy();
+            mapController = null;
+        }
+        mapView = null;
+        super.onDestroy();
     }
 
     @Override
@@ -97,63 +224,191 @@ public class MainActivity extends FragmentActivity {
         setIntent(intent);
         String errorId = intent.getStringExtra(EXTRA_ERROR_ID);
         if (errorId != null || DESTINATION_SECURITY.equals(intent.getStringExtra(EXTRA_DESTINATION))) {
-            navigateToSecurity(errorId);
+            openSecurity(errorId);
         }
     }
 
     public void openEventCreation() {
-        showingEventCreation = true;
-        getSupportFragmentManager().beginTransaction()
-                .replace(R.id.main_fragment_host, new EventCreationFragment(), "event_creation")
-                .addToBackStack("event_creation")
-                .commit();
+        navigationController.selectSection(MainSection.CONTRIBUTE);
     }
 
-    private void navigateToExplore() {
-        if ("explore".equals(currentDestination) && !showingEventCreation) {
+    public void openSecurity(String errorId) {
+        securityVisible = true;
+        sectionContent.setVisibility(View.GONE);
+        securitySection.setVisibility(View.VISIBLE);
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.security_fragment_host, SecurityFragment.forError(errorId), "security")
+                .commit();
+        bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+    }
+
+    private void onSectionSelected(MainSection section) {
+        closeSecurity();
+        bottomSheetController.showSection(section, true);
+    }
+
+    private void closeSecurity() {
+        if (!securityVisible) {
             return;
         }
-        clearBackStack();
-        currentDestination = "explore";
-        showingEventCreation = false;
-        getSupportFragmentManager().beginTransaction()
-                .replace(R.id.main_fragment_host, new ExploreFragment(), "explore")
-                .commit();
-    }
-
-    private void navigateToSecurity(String errorId) {
-        androidx.fragment.app.FragmentManager fragmentManager = getSupportFragmentManager();
-        if (fragmentManager.findFragmentById(R.id.main_fragment_host) == null) {
-            fragmentManager.beginTransaction()
-                    .replace(R.id.main_fragment_host, new ExploreFragment(), "explore")
-                    .commitNow();
-            currentDestination = "explore";
-        }
-        clearBackStack();
-        showingEventCreation = false;
-        navigation.getMenu().findItem(R.id.nav_security).setChecked(true);
-        fragmentManager.beginTransaction()
-                .replace(R.id.main_fragment_host, SecurityFragment.forError(errorId), "security")
-                .addToBackStack("security")
-                .commit();
-    }
-
-    private void updateDestinationFromBackStack() {
-        Fragment current = getSupportFragmentManager().findFragmentById(R.id.main_fragment_host);
-        if (current instanceof SecurityFragment) {
-            currentDestination = DESTINATION_SECURITY;
-            showingEventCreation = false;
-            navigation.getMenu().findItem(R.id.nav_security).setChecked(true);
-        } else {
-            currentDestination = "explore";
-            showingEventCreation = current instanceof EventCreationFragment;
-            navigation.getMenu().findItem(R.id.nav_explore).setChecked(true);
+        securityVisible = false;
+        securitySection.setVisibility(View.GONE);
+        sectionContent.setVisibility(View.VISIBLE);
+        androidx.fragment.app.Fragment fragment = getSupportFragmentManager()
+                .findFragmentById(R.id.security_fragment_host);
+        if (fragment != null) {
+            getSupportFragmentManager().beginTransaction().remove(fragment).commit();
         }
     }
 
-    private void clearBackStack() {
-        getSupportFragmentManager().popBackStackImmediate(null,
-                androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
+    private void installBackBehavior() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (securityVisible) {
+                    closeSecurity();
+                    return;
+                }
+                int state = bottomSheetController.getBehavior().getState();
+                if (state != BottomSheetBehavior.STATE_COLLAPSED) {
+                    bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_COLLAPSED);
+                    return;
+                }
+                if (bottomSheetController.getSelectedSection() != MainSection.EXPLORE) {
+                    navigationController.selectSection(MainSection.EXPLORE);
+                    return;
+                }
+                setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+                setEnabled(true);
+            }
+        });
+    }
+
+    private void initializeMap(Bundle savedInstanceState) {
+        mapController = new ExploreMapController(new MapConfiguration(),
+                new ExploreMapController.Listener() {
+                    @Override
+                    public void onLoading() {
+                        mapLoading.setVisibility(View.VISIBLE);
+                        mapError.setVisibility(View.GONE);
+                    }
+
+                    @Override
+                    public void onReady() {
+                        mapLoading.setVisibility(View.GONE);
+                        mapError.setVisibility(View.GONE);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        mapLoading.setVisibility(View.GONE);
+                        mapError.setVisibility(View.VISIBLE);
+                    }
+                });
+        try {
+            ExploreMapController.initializeSdk(getApplicationContext());
+            mapView = new MapView(this);
+            mapView.setId(R.id.map_view);
+            mapContainer.addView(mapView, 0, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+            mapController.initialize(mapView, savedInstanceState);
+        } catch (RuntimeException | LinkageError exception) {
+            if (mapController != null) {
+                mapController.onDestroy();
+            }
+            if (mapView != null) {
+                mapContainer.removeView(mapView);
+                mapView = null;
+            }
+            mapLoading.setVisibility(View.GONE);
+            mapError.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void retryMap() {
+        if (mapView == null) {
+            if (mapController != null) {
+                mapController.onDestroy();
+            }
+            initializeMap(null);
+        } else if (mapController != null) {
+            mapController.retry();
+        }
+    }
+
+    private void onLocationChanged(Location location) {
+        if (isFinishing() || isDestroyed() || mapController == null) {
+            return;
+        }
+        mapController.showUserLocation(location);
+        locationStatus.setText(R.string.location_current_found);
+        locationStatus.setVisibility(View.VISIBLE);
+    }
+
+    private void requestLocation() {
+        if (locationController.hasLocationPermission()) {
+            if (!locationController.isLocationEnabled()) {
+                locationStatus.setText(R.string.location_services_disabled);
+                locationStatus.setVisibility(View.VISIBLE);
+            } else if (mapController == null || !mapController.moveToUserLocation()) {
+                startLocationUpdates();
+            }
+            return;
+        }
+        boolean alreadyRequested = getSharedPreferences(LOCATION_PREFS, MODE_PRIVATE)
+                .getBoolean(LOCATION_REQUESTED_BEFORE, false);
+        if (alreadyRequested && !shouldShowLocationRationale()) {
+            showLocationDenied(false);
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setMessage(R.string.location_permission_rationale)
+                .setPositiveButton(R.string.location_continue, (dialog, which) ->
+                        launchLocationPermissionRequest())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void launchLocationPermissionRequest() {
+        getSharedPreferences(LOCATION_PREFS, MODE_PRIVATE).edit()
+                .putBoolean(LOCATION_REQUESTED_BEFORE, true).apply();
+        locationPermissionLauncher.launch(new String[] {Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION});
+    }
+
+    private boolean shouldShowLocationRationale() {
+        return shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+                || shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION);
+    }
+
+    private void showLocationDenied(boolean canRequestAgain) {
+        locationStatus.setText(R.string.location_permission_denied);
+        locationStatus.setVisibility(View.VISIBLE);
+        Snackbar snackbar = Snackbar.make(findViewById(R.id.main_coordinator),
+                R.string.location_permission_denied, Snackbar.LENGTH_LONG);
+        if (!canRequestAgain) {
+            snackbar.setAction(R.string.open_settings, ignored -> openAppSettings());
+        }
+        snackbar.show();
+    }
+
+    private void startLocationUpdates() {
+        if (!locationController.isLocationEnabled()) {
+            locationStatus.setText(R.string.location_services_disabled);
+            locationStatus.setVisibility(View.VISIBLE);
+            return;
+        }
+        locationStatus.setText(R.string.location_searching);
+        locationStatus.setVisibility(View.VISIBLE);
+        locationController.start();
+    }
+
+    private void openAppSettings() {
+        Intent settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", getPackageName(), null));
+        startActivity(settings);
     }
 
     private void updateWarning() {
@@ -185,8 +440,7 @@ public class MainActivity extends FragmentActivity {
             return;
         }
         preferences.edit().putBoolean(REQUESTED_BEFORE, true).apply();
-        warningText.post(() -> notificationPermissionLauncher.launch(
-                Manifest.permission.POST_NOTIFICATIONS));
+        warningText.post(() -> notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS));
     }
 
     private void openNotificationSettings() {
