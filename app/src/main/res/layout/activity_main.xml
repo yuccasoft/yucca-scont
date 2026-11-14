@@ -199,6 +199,14 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <FrameLayout
+        android:id="@+id/event_workflow_host"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="true"
+        android:elevation="30dp"
+        android:visibility="gone" />
+
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/main_navigation"
         android:layout_width="match_parent"

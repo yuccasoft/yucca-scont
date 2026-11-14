@@ -19,6 +19,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -29,6 +30,9 @@ import com.yuccasoft.yuccascont.feature.explore.presentation.map.ExploreMapContr
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapConfiguration;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapLocationController;
 import com.yuccasoft.yuccascont.feature.contribute.action.ContributionAction;
+import com.yuccasoft.yuccascont.feature.contribute.event.composition.EventCompositionFragment;
+import com.yuccasoft.yuccascont.feature.contribute.event.model.EventSubmissionResult;
+import com.yuccasoft.yuccascont.feature.contribute.event.success.EventSubmissionSuccessFragment;
 import com.yuccasoft.yuccascont.feature.security.presentation.SecurityFragment;
 import com.yuccasoft.yuccascont.main.MainBottomSheetController;
 import com.yuccasoft.yuccascont.main.MainNavigationController;
@@ -50,6 +54,7 @@ public class MainActivity extends FragmentActivity {
     private static final String LOCATION_PREFS = "location_permission";
     private static final String LOCATION_REQUESTED_BEFORE = "requested_before";
     private static final String STATE_SECURITY_VISIBLE = "security_visible";
+    private static final String STATE_EVENT_WORKFLOW_VISIBLE = "event_workflow_visible";
 
     private BottomNavigationView navigation;
     private View warningCard;
@@ -58,9 +63,12 @@ public class MainActivity extends FragmentActivity {
     private View mapLoading;
     private View mapError;
     private View securitySection;
+    private View mainBottomSheet;
+    private View mapControls;
     private FrameLayout sectionContent;
     private FrameLayout mapContainer;
     private FrameLayout sectionContentHost;
+    private FrameLayout eventWorkflowHost;
     private TextView mapAttribution;
     private MapView mapView;
     private ExploreMapController mapController;
@@ -70,6 +78,7 @@ public class MainActivity extends FragmentActivity {
     private ActivityResultLauncher<String> notificationPermissionLauncher;
     private ActivityResultLauncher<String[]> locationPermissionLauncher;
     private boolean securityVisible;
+    private boolean eventWorkflowVisible;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -86,6 +95,9 @@ public class MainActivity extends FragmentActivity {
         sectionContentHost = findViewById(R.id.section_content_host);
         sectionContent = findViewById(R.id.section_content);
         securitySection = findViewById(R.id.security_fragment_host);
+        mainBottomSheet = findViewById(R.id.main_bottom_sheet);
+        mapControls = findViewById(R.id.map_controls);
+        eventWorkflowHost = findViewById(R.id.event_workflow_host);
 
         bottomSheetController = new MainBottomSheetController(this,
                 findViewById(R.id.main_bottom_sheet), sectionContent,
@@ -144,6 +156,9 @@ public class MainActivity extends FragmentActivity {
 
         securityVisible = savedInstanceState != null
                 && savedInstanceState.getBoolean(STATE_SECURITY_VISIBLE, false);
+        eventWorkflowVisible = savedInstanceState != null
+            && savedInstanceState.getBoolean(STATE_EVENT_WORKFLOW_VISIBLE, false);
+        setEventWorkflowVisibility(eventWorkflowVisible);
         if (securityVisible) {
             sectionContent.setVisibility(View.GONE);
             securitySection.setVisibility(View.VISIBLE);
@@ -218,6 +233,7 @@ public class MainActivity extends FragmentActivity {
             bottomSheetController.saveState(outState);
         }
         outState.putBoolean(STATE_SECURITY_VISIBLE, securityVisible);
+        outState.putBoolean(STATE_EVENT_WORKFLOW_VISIBLE, eventWorkflowVisible);
         super.onSaveInstanceState(outState);
     }
 
@@ -246,6 +262,45 @@ public class MainActivity extends FragmentActivity {
 
     public void openEventCreation() {
         navigationController.selectSection(MainSection.CONTRIBUTE);
+    }
+
+    public void openEventComposition(ContributionAction action) {
+        if (action == null || action.isMoreAction() || action.getCode() == null
+                || action.getCode().trim().isEmpty()) {
+            return;
+        }
+        eventWorkflowVisible = true;
+        setEventWorkflowVisibility(true);
+        EventCompositionFragment fragment = EventCompositionFragment.newInstance(action.getCode(),
+                getString(action.getTitleResourceId()));
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.event_workflow_host, fragment, "event_composition")
+                .commit();
+    }
+
+    public void returnToContribute() {
+        removeEventWorkflowFragment();
+        eventWorkflowVisible = false;
+        setEventWorkflowVisibility(false);
+    }
+
+    public void showEventSubmissionSuccess(EventSubmissionResult result) {
+        if (result == null || !result.isSuccessful()) {
+            return;
+        }
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.event_workflow_host,
+                        EventSubmissionSuccessFragment.newInstance(result.getEventId(),
+                                result.isMockResult()), "event_submission_success")
+                .commit();
+    }
+
+    public void returnToExploreAfterSubmission() {
+        removeEventWorkflowFragment();
+        eventWorkflowVisible = false;
+        setEventWorkflowVisibility(false);
+        navigationController.selectSection(MainSection.EXPLORE);
+        bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_COLLAPSED);
     }
 
     public void openSecurity(String errorId) {
@@ -295,11 +350,27 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void onContributionActionSelected(ContributionAction action) {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(action.getTitleResourceId())
-                .setMessage(R.string.contribute_action_placeholder)
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
+        openEventComposition(action);
+    }
+
+    private void setEventWorkflowVisibility(boolean visible) {
+        eventWorkflowHost.setVisibility(visible ? View.VISIBLE : View.GONE);
+        mainBottomSheet.setVisibility(visible ? View.GONE : View.VISIBLE);
+        mapControls.setVisibility(visible ? View.GONE : View.VISIBLE);
+        navigation.setVisibility(visible ? View.GONE : View.VISIBLE);
+        if (visible && warningCard != null) {
+            warningCard.setVisibility(View.GONE);
+        } else {
+            updateWarning();
+        }
+    }
+
+    private void removeEventWorkflowFragment() {
+        Fragment fragment = getSupportFragmentManager()
+                .findFragmentById(R.id.event_workflow_host);
+        if (fragment != null) {
+            getSupportFragmentManager().beginTransaction().remove(fragment).commitNow();
+        }
     }
 
     private void closeSecurity() {
@@ -320,6 +391,16 @@ public class MainActivity extends FragmentActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (eventWorkflowVisible) {
+                    Fragment flow = getSupportFragmentManager()
+                            .findFragmentById(R.id.event_workflow_host);
+                    if (flow instanceof EventCompositionFragment) {
+                        ((EventCompositionFragment) flow).onBackRequested();
+                    } else {
+                        returnToExploreAfterSubmission();
+                    }
+                    return;
+                }
                 if (securityVisible) {
                     closeSecurity();
                     return;

@@ -154,7 +154,7 @@ public class ApplicationNavigationTest {
         String[] navigationIds = {"nav_explore", "nav_profile", "nav_contribute", "nav_business"};
         for (String navigationId : navigationIds) {
             UiObject2 item = device.findObject(By.res(context.getPackageName(), navigationId));
-            assertNotNull(item);
+            assertNotNull("Navigation item not found: " + navigationId, item);
             assertTrue(item.getVisibleBounds().height() > 0);
         }
     }
@@ -177,7 +177,7 @@ public class ApplicationNavigationTest {
         UiObject2 traffic = device.findObject(By.text(context.getString(R.string.action_traffic)));
         traffic.click();
         assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.contribute_action_placeholder))), 10000));
+            context.getString(R.string.action_traffic))), 10000));
         device.pressBack();
 
         device.findObject(By.res(context.getPackageName(), "contribution_action_list"))
@@ -190,8 +190,37 @@ public class ApplicationNavigationTest {
         assertNotNull(device.findObject(By.text(context.getString(R.string.action_road_closure))));
         device.findObject(By.text(context.getString(R.string.action_road_closure))).click();
         assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.contribute_action_placeholder))), 10000));
+            context.getString(R.string.action_road_closure))), 10000));
+        device.pressBack();
         assertNotNull(attribution);
+        }
+
+        @Test
+        public void selectedActionAcceptsMultipleMessagesAndMockSuccessReturnsToExplore() {
+        device.findObject(By.res(context.getPackageName(), "nav_contribute")).click();
+        expandSheet();
+        device.findObject(By.text(context.getString(R.string.action_traffic))).click();
+
+        assertNotNull(device.wait(Until.findObject(By.text(
+            context.getString(R.string.action_traffic))), 10000));
+        UiObject2 messageInput = device.findObject(By.res(context.getPackageName(),
+            "event_message_input"));
+        messageInput.setText("Traffic is moving slowly.");
+        device.findObject(By.res(context.getPackageName(), "event_add_message")).click();
+        messageInput.setText("The delay started about 20 minutes ago.");
+        device.findObject(By.res(context.getPackageName(), "event_add_message")).click();
+        assertEquals(2, device.findObjects(By.res(context.getPackageName(),
+            "event_message_text")).size());
+
+        device.findObject(By.res(context.getPackageName(), "event_send_button")).click();
+        assertNotNull(device.wait(Until.findObject(By.text(
+            context.getString(R.string.event_mock_success_title))), 10000));
+        assertNotNull(device.findObject(By.text(context.getString(
+            R.string.event_mock_success_notice))));
+        device.findObject(By.res(context.getPackageName(), "event_success_back")).click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+            "map_view")), 10000));
+        assertTrue(device.findObject(By.res(context.getPackageName(), "nav_explore")).isSelected());
         }
 
     @Test
