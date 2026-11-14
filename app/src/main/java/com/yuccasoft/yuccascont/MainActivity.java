@@ -405,6 +405,12 @@ public class MainActivity extends FragmentActivity {
                     closeSecurity();
                     return;
                 }
+                if (bottomSheetController.handleBusinessBack()) {
+                    return;
+                }
+                if (bottomSheetController.handleExploreBack()) {
+                    return;
+                }
                 int state = bottomSheetController.getBehavior().getState();
                 if (state != BottomSheetBehavior.STATE_COLLAPSED) {
                     bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_COLLAPSED);

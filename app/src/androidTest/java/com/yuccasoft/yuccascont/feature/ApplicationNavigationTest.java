@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Notification;
 import android.app.NotificationManager;
+import android.app.Application;
 import android.content.Context;
 import android.app.KeyguardManager;
 import android.os.Build;
@@ -25,6 +26,9 @@ import com.yuccasoft.yuccascont.notification.SecurityErrorRecord;
 import com.yuccasoft.yuccascont.notification.SecurityErrorRepository;
 import com.yuccasoft.yuccascont.notification.SecurityNotificationManager;
 import com.yuccasoft.yuccascont.security.exception.SecurityException;
+import com.yuccasoft.yuccascont.feature.explore.model.EventStatus;
+import com.yuccasoft.yuccascont.feature.explore.model.ExploreEvent;
+import com.yuccasoft.yuccascont.feature.explore.repository.MockExploreEventRepository;
 
 import org.junit.After;
 import org.junit.Before;
@@ -77,6 +81,57 @@ public class ApplicationNavigationTest {
                 context.getString(R.string.contribute_missions_title))), 10000));
     }
 
+        @Test
+        public void businessChildDestinationsReturnToPreservedCommunityAndMap() {
+        device.findObject(By.res(context.getPackageName(), "nav_business")).click();
+        expandSheet();
+        assertNotNull(device.wait(Until.findObject(By.text(
+            context.getString(R.string.business_my_community))), 10000));
+        assertNotNull(device.findObject(By.text(context.getString(
+            R.string.business_visibility_notice))));
+
+        device.findObject(By.res(context.getPackageName(), "business_notifications_button")).click();
+        assertNotNull(device.wait(Until.findObject(By.text(
+            context.getString(R.string.notifications_title))), 10000));
+        assertNotNull(device.findObject(By.text(context.getString(
+            R.string.notifications_empty_title))));
+        device.pressBack();
+        assertNotNull(device.wait(Until.findObject(By.text(
+            context.getString(R.string.business_my_community))), 10000));
+
+        device.findObject(By.res(context.getPackageName(), "business_view_profile")).click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+            "profile_placeholder")), 10000));
+        device.pressBack();
+        assertNotNull(device.wait(Until.findObject(By.text(
+            context.getString(R.string.business_my_community))), 10000));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "map_view")));
+        }
+
+        @Test
+        public void exploreShowsOnlyApprovedMockEventsAndDetailsReturnsToSameFeed() {
+        expandSheet();
+            MockExploreEventRepository repository = new MockExploreEventRepository(
+                    (Application) context.getApplicationContext());
+            assertEquals(6, repository.getApprovedEvents().size());
+            for (ExploreEvent event : repository.getApprovedEvents()) {
+                assertEquals(EventStatus.APPROVED, event.getStatus());
+            }
+            assertEquals(null, repository.getById("event-pending-07"));
+        UiObject2 firstEvent = device.findObjects(By.res(context.getPackageName(),
+            "explore_event_card")).get(0);
+        firstEvent.click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+            "event_details_title")), 10000));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "event_details_image")));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "map_view")));
+        device.findObject(By.res(context.getPackageName(), "event_details_back")).click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+            "explore_feed_content")), 10000));
+        assertTrue(device.findObjects(By.res(context.getPackageName(),
+            "explore_event_card")).size() > 0);
+        }
+
     @Test
     public void exploreShowsNativeMapAndAttributionBeforeLocationIsRequested() {
         assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(), "map_view")),
@@ -86,6 +141,31 @@ public class ApplicationNavigationTest {
         assertNotNull(attribution);
         assertTrue(attribution.getText().contains("OpenStreetMap contributors"));
         assertNotNull(device.findObject(By.res(context.getPackageName(), "current_location_button")));
+        }
+
+        @Test
+        public void eventDetailsBackReturnsToSameExploreFeedAndMap() {
+        expandSheet();
+        UiObject2 mapView = device.findObject(By.res(context.getPackageName(), "map_view"));
+        UiObject2 firstCard = device.findObjects(By.res(context.getPackageName(),
+            "explore_event_card")).get(0);
+        String title = firstCard.getContentDescription();
+        firstCard.click();
+
+        assertEquals(title, device.wait(Until.findObject(By.res(context.getPackageName(),
+            "event_details_title")), 10000).getText());
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "event_details_message_list")));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "map_view")));
+        device.findObject(By.res(context.getPackageName(), "event_details_message_input"))
+            .setText("A local follow-up message.");
+        device.findObject(By.res(context.getPackageName(), "event_details_send_message")).click();
+        assertNotNull(device.wait(Until.findObject(By.text("A local follow-up message.")), 10000));
+        device.pressBack();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+            "explore_feed_content")), 10000));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "map_view")));
+        assertNotNull(mapView);
+        assertNotNull(device.findObject(By.text(title)));
         }
 
     @Test

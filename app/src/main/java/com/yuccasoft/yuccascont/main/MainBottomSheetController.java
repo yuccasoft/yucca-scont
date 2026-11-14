@@ -10,6 +10,8 @@ import android.widget.TextView;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.yuccasoft.yuccascont.feature.contribute.action.ContributionAction;
 import com.yuccasoft.yuccascont.feature.contribute.ui.ContributeSheetController;
+import com.yuccasoft.yuccascont.feature.explore.ui.ExploreSheetController;
+import com.yuccasoft.yuccascont.feature.business.ui.BusinessSheetController;
 import com.yuccasoft.yuccascont.MainActivity;
 import com.yuccasoft.yuccascont.R;
 
@@ -22,6 +24,8 @@ public final class MainBottomSheetController {
     private final FrameLayout contentHost;
     private final TextView titleView;
     private final ContributeSheetController.ActionListener contributionActionListener;
+    private ExploreSheetController exploreController;
+    private BusinessSheetController businessController;
     private ContributeSheetController contributeController;
     private MainSection selectedSection = MainSection.EXPLORE;
     private int transitionToken;
@@ -68,6 +72,16 @@ public final class MainBottomSheetController {
         return behavior;
     }
 
+    public boolean handleExploreBack() {
+        return selectedSection == MainSection.EXPLORE && exploreController != null
+                && exploreController.handleBack();
+    }
+
+    public boolean handleBusinessBack() {
+        return selectedSection == MainSection.BUSINESS && businessController != null
+                && businessController.handleBack();
+    }
+
     public void showSection(MainSection section, boolean animate) {
         if (section == null) {
             return;
@@ -87,6 +101,14 @@ public final class MainBottomSheetController {
                 contributeController.destroy();
                 contributeController = null;
             }
+            if (exploreController != null) {
+                exploreController.destroy();
+                exploreController = null;
+            }
+            if (businessController != null) {
+                businessController.destroy();
+                businessController = null;
+            }
             contentHost.removeAllViews();
             View content = LayoutInflater.from(activity).inflate(
                     section.getLayoutResourceId(), contentHost, false);
@@ -95,7 +117,11 @@ public final class MainBottomSheetController {
             if (animate) {
                 contentHost.animate().alpha(1f).setDuration(150).start();
             }
-            if (section == MainSection.PROFILE) {
+            if (section == MainSection.EXPLORE) {
+                exploreController = new ExploreSheetController(activity, content);
+            } else if (section == MainSection.BUSINESS) {
+                businessController = new BusinessSheetController(activity, content);
+            } else if (section == MainSection.PROFILE) {
                 content.findViewById(R.id.profile_security_button).setOnClickListener(
                         ignored -> ((MainActivity) activity).openSecurity(null));
             } else if (section == MainSection.CONTRIBUTE) {
