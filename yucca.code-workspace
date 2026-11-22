@@ -7,7 +7,8 @@
 	"settings": {
 		"gradle.debug": false,
 		"gradle.autoDetect": "on",
-		"gradle.nestedProjects": false
+		"gradle.nestedProjects": false,
+		"workbench.browser.dataStorage": "workspace"
 	},
 	"extensions": {
 		"recommendations": [
