@@ -1,0 +1,28 @@
+.yucca-event-icon {
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    color: #000000;
+    fill: currentColor;
+    flex-shrink: 0;
+}
+
+.yucca-event-icon--large {
+    width: 72px;
+    height: 72px;
+}
+
+@media (prefers-color-scheme: dark) {
+    .yucca-event-icon {
+        color: #FFFFFF;
+    }
+}
+
+/* Server-provided SVG requirements:
+ * - Root viewBox must be "0 0 24 24".
+ * - Use path data inside that 24 by 24 area; do not add padding to the viewBox.
+ * - Use fill="currentColor" and stroke="currentColor". Do not embed fixed colors.
+ * - Omit width and height so the client controls presentation size.
+ * - Do not include scripts, event attributes, external URLs, filters, images, or CSS.
+ * - Supply title and description as event-type metadata, not decorative SVG text.
+ */

@@ -4,6 +4,7 @@
     <color name="startup_primary">#A2D8C0</color>
     <color name="startup_text">#E7F1EB</color>
     <color name="startup_secondary_text">#B2C7BC</color>
+    <color name="tile_icon_tint">#FFFFFF</color>
     <color name="map_placeholder_start">#17231F</color>
     <color name="map_placeholder_middle">#20332C</color>
     <color name="map_placeholder_end">#2A3428</color>

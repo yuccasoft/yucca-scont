@@ -23,8 +23,10 @@
             android:paddingBottom="28dp">
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/contribute_user_information"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
                 app:cardCornerRadius="12dp"
                 app:strokeColor="?attr/colorOutlineVariant"
@@ -120,7 +122,6 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
                 android:layout_marginBottom="6dp"
                 android:text="@string/contribute_actions_heading"
                 android:textColor="@color/startup_text"
@@ -130,13 +131,13 @@
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/contribution_action_list"
                 android:layout_width="match_parent"
-                android:layout_height="104dp"
+                android:layout_height="wrap_content"
                 android:clipToPadding="false"
                 android:nestedScrollingEnabled="false"
-                android:overScrollMode="never"
-                android:paddingHorizontal="2dp" />
+                android:overScrollMode="never" />
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/contribute_challenges"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"

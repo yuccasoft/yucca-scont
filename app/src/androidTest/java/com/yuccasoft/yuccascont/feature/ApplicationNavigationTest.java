@@ -17,7 +17,6 @@ import android.service.notification.StatusBarNotification;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
-import androidx.test.uiautomator.Direction;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
@@ -64,35 +63,35 @@ public class ApplicationNavigationTest {
             + "/.presentation.startup.StartupActivity");
         executeShell("cmd statusbar collapse");
         device.waitForIdle();
-        UiObject2 addEvent = device.wait(Until.findObject(By.text(
-                context.getString(R.string.event_add_title))), 15000);
-        if (addEvent == null) {
+        UiObject2 eventTypes = device.wait(Until.findObject(By.res(context.getPackageName(),
+                "contribution_action_list")), 15000);
+        if (eventTypes == null) {
             StringBuilder visibleViews = new StringBuilder();
             for (UiObject2 object : device.findObjects(By.pkg(context.getPackageName()))) {
                 visibleViews.append(object.getResourceName()).append(':')
                         .append(object.getText()).append('\n');
             }
-            throw new AssertionError("Add Event did not open. Visible app views:\n"
+            throw new AssertionError("Contribute event types did not open. Visible app views:\n"
                     + visibleViews);
         }
-        if (!"addEventIsInitialDestinationAndFullScreen".equals(testName.getMethodName())) {
-            device.findObject(By.res(context.getPackageName(), "fragment_header_back")).click();
-            device.wait(Until.findObject(By.res(context.getPackageName(), "nav_explore")), 10000);
+        if (!"contributeEventTypesAreInitialDestination".equals(testName.getMethodName())) {
+            device.findObject(By.res(context.getPackageName(), "nav_explore")).click();
+            device.waitForIdle();
+            device.pressBack();
+            device.waitForIdle();
         }
     }
 
     @Test
-    public void addEventIsInitialDestinationAndFullScreen() {
-        assertNotNull(device.findObject(By.text(context.getString(R.string.event_add_title))));
-        assertNotNull(device.findObject(By.res(context.getPackageName(), "event_workflow_host")));
-        assertNotNull(device.findObject(By.res(context.getPackageName(), "fragment_header_back")));
-        assertNull(device.findObject(By.res(context.getPackageName(), "nav_explore")));
-        assertNull(device.findObject(By.res(context.getPackageName(), "main_bottom_sheet")));
-
-        Rect bounds = device.findObject(By.res(context.getPackageName(), "event_workflow_host"))
-                .getVisibleBounds();
-        assertTrue(bounds.width() >= device.getDisplayWidth() * 0.95f);
-        assertTrue(bounds.height() >= device.getDisplayHeight() * 0.9f);
+    public void contributeEventTypesAreInitialDestination() {
+        assertTrue(device.findObject(By.res(context.getPackageName(), "nav_contribute"))
+                .isSelected());
+        assertNotNull(device.findObject(By.res(context.getPackageName(),
+                "contribution_action_list")));
+        assertNull(device.findObject(By.res(context.getPackageName(),
+                "event_message_input")));
+        assertNotNull(device.findObject(By.text(context.getString(R.string.action_traffic))));
+        assertNotNull(device.findObject(By.text(context.getString(R.string.action_event))));
     }
 
     @Test
@@ -272,6 +271,39 @@ public class ApplicationNavigationTest {
         assertEquals(activeName, device.findObject(By.res(context.getPackageName(),
                 "profile_current_name")).getText());
         assertNotNull(device.findObject(By.text(accountName)));
+
+        switchToAccount(accountName);
+        device.findObject(By.res(context.getPackageName(), "nav_contribute")).click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "contribution_action_list")), 10000));
+        assertNull(device.findObject(By.res(context.getPackageName(),
+                "contribute_user_information")));
+        assertNull(device.findObject(By.res(context.getPackageName(),
+                "contribute_challenges")));
+
+        device.findObject(By.res(context.getPackageName(), "nav_profile")).click();
+        expandSheet();
+        switchToAccount(activeName);
+        device.findObject(By.res(context.getPackageName(), "nav_contribute")).click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "contribute_user_information")), 10000));
+        assertNotNull(device.findObject(By.res(context.getPackageName(),
+                "contribute_challenges")));
+    }
+
+    private void switchToAccount(String accountName) {
+        for (UiObject2 name : device.findObjects(By.res(context.getPackageName(),
+                "profile_account_name"))) {
+            if (!accountName.equals(name.getText())) {
+                continue;
+            }
+            UiObject2 row = name.getParent().getParent();
+            row.findObject(By.res(context.getPackageName(), "profile_account_select")).click();
+            assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                    "profile_current_name").text(accountName)), 10000));
+            return;
+        }
+        throw new AssertionError("Account row not found: " + accountName);
     }
 
     private void expandSheet() {
@@ -358,41 +390,49 @@ public class ApplicationNavigationTest {
         assertNull(device.findObject(By.res(context.getPackageName(), "nav_business")));
     }
 
-        @Test
-        public void contributeShowsSummaryActionsMissionsAndMoreCatalogWithoutReplacingMap() {
+    @Test
+    public void contributeShowsSummaryActionTilesAndMissionsWithoutReplacingMap() {
         UiObject2 attribution = device.findObject(By.res(context.getPackageName(),
-            "map_attribution"));
+                "map_attribution"));
         device.findObject(By.res(context.getPackageName(), "nav_contribute")).click();
         expandSheet();
 
-        assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.contribute_missions_title))), 10000));
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "contribute_user_information")), 10000));
+        assertNotNull(device.findObject(By.res(context.getPackageName(),
+                "contribute_challenges")));
         assertNotNull(device.findObject(By.text(context.getString(
-            R.string.contribute_missions_description))));
-        assertEquals(3, device.findObjects(By.res(context.getPackageName(), "mission_title")).size());
+                R.string.contribute_missions_title))));
+        assertEquals(3, device.findObjects(By.res(context.getPackageName(),
+                "mission_title")).size());
         assertTrue(device.findObjects(By.res(context.getPackageName(),
-            "contribution_action_title")).size() >= 5);
+                "contribution_action_title")).size() >= 5);
+        UiObject2 firstIcon = device.findObject(By.res(context.getPackageName(),
+                "contribution_action_icon"));
+        assertNotNull(firstIcon);
+        int expectedIconSize = (int) (72 * context.getResources().getDisplayMetrics().density);
+        assertEquals(expectedIconSize, firstIcon.getVisibleBounds().width());
+        assertEquals(expectedIconSize, firstIcon.getVisibleBounds().height());
 
         UiObject2 traffic = device.findObject(By.text(context.getString(R.string.action_traffic)));
         traffic.click();
         assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.action_traffic))), 10000));
+                context.getString(R.string.action_traffic))), 10000));
         device.pressBack();
 
-        device.findObject(By.res(context.getPackageName(), "contribution_action_list"))
-            .scroll(Direction.RIGHT, 0.8f);
-        UiObject2 more = device.findObject(By.text(context.getString(R.string.action_more)));
+        UiObject2 more = device.wait(Until.findObject(By.text(
+                context.getString(R.string.action_more))), 10000);
         assertNotNull(more);
         more.click();
         assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.more_actions_title))), 10000));
+                context.getString(R.string.more_actions_title))), 10000));
         assertNotNull(device.findObject(By.text(context.getString(R.string.action_road_closure))));
         device.findObject(By.text(context.getString(R.string.action_road_closure))).click();
         assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.action_road_closure))), 10000));
+                context.getString(R.string.action_road_closure))), 10000));
         device.pressBack();
         assertNotNull(attribution);
-        }
+    }
 
         @Test
         public void selectedActionAcceptsMultipleMessagesAndMockSuccessReturnsToExplore() {

@@ -9,6 +9,7 @@
     <color name="startup_primary">#1D594A</color>
     <color name="startup_text">#182B26</color>
     <color name="startup_secondary_text">#566A62</color>
+    <color name="tile_icon_tint">#000000</color>
     <color name="launcher_background">#163D34</color>
     <color name="launcher_leaf_primary">#DDEB74</color>
     <color name="launcher_leaf_secondary">#FFFFFF</color>

@@ -8,6 +8,7 @@ import android.widget.TextView;
 
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -20,6 +21,8 @@ import com.yuccasoft.yuccascont.feature.contribute.mission.ContributorMissionAda
 import com.yuccasoft.yuccascont.feature.contribute.profile.ContributorSummary;
 import com.yuccasoft.yuccascont.feature.contribute.viewmodel.ContributeUiState;
 import com.yuccasoft.yuccascont.feature.contribute.viewmodel.ContributeViewModel;
+import com.yuccasoft.yuccascont.feature.profile.presentation.ProfileUiState;
+import com.yuccasoft.yuccascont.feature.profile.presentation.ProfileViewModel;
 
 import java.util.List;
 
@@ -32,10 +35,13 @@ public final class ContributeSheetController {
     private final View root;
     private final ActionListener actionListener;
     private final ContributeViewModel viewModel;
+    private final ProfileViewModel profileViewModel;
     private final ContributionActionRepository actionRepository = new ContributionActionRepository();
     private final View content;
     private final ProgressBar loading;
     private final View error;
+    private final View userInformation;
+    private final View challenges;
     private final TextView contributorName;
     private final TextView contributorRank;
     private final TextView nextGoal;
@@ -47,18 +53,24 @@ public final class ContributeSheetController {
     private final View emptyMissions;
     private final ContributionActionAdapter actionAdapter;
     private final ContributorMissionAdapter missionAdapter;
+    private final GridLayoutManager actionLayoutManager;
     private final Observer<ContributeUiState> stateObserver = this::render;
+    private final Observer<ProfileUiState> profileObserver = this::onProfileChanged;
 
     public ContributeSheetController(Activity activity, View root, ActionListener actionListener) {
         this.activity = activity;
         this.root = root;
         this.actionListener = actionListener;
-        viewModel = new ViewModelProvider((androidx.lifecycle.ViewModelStoreOwner) activity)
-                .get(ContributeViewModel.class);
+        ViewModelProvider viewModelProvider =
+                new ViewModelProvider((androidx.lifecycle.ViewModelStoreOwner) activity);
+        viewModel = viewModelProvider.get(ContributeViewModel.class);
+        profileViewModel = viewModelProvider.get(ProfileViewModel.class);
 
         content = root.findViewById(R.id.contribute_content);
         loading = root.findViewById(R.id.contribute_loading);
         error = root.findViewById(R.id.contribute_error);
+        userInformation = root.findViewById(R.id.contribute_user_information);
+        challenges = root.findViewById(R.id.contribute_challenges);
         contributorName = root.findViewById(R.id.contributor_name);
         contributorRank = root.findViewById(R.id.contributor_rank);
         nextGoal = root.findViewById(R.id.contributor_next_goal);
@@ -69,8 +81,8 @@ public final class ContributeSheetController {
 
         actionAdapter = new ContributionActionAdapter(this::onActionClicked);
         actionList = root.findViewById(R.id.contribution_action_list);
-        actionList.setLayoutManager(new LinearLayoutManager(activity,
-                LinearLayoutManager.HORIZONTAL, false));
+        actionLayoutManager = new GridLayoutManager(activity, 2);
+        actionList.setLayoutManager(actionLayoutManager);
         actionList.setAdapter(actionAdapter);
         actionList.setNestedScrollingEnabled(false);
 
@@ -82,10 +94,17 @@ public final class ContributeSheetController {
 
         root.findViewById(R.id.contribute_retry).setOnClickListener(ignored -> viewModel.load());
         viewModel.getState().observe((androidx.lifecycle.LifecycleOwner) activity, stateObserver);
+        profileViewModel.getState().observe((androidx.lifecycle.LifecycleOwner) activity,
+                profileObserver);
     }
 
     public void destroy() {
         viewModel.getState().removeObserver(stateObserver);
+        profileViewModel.getState().removeObserver(profileObserver);
+    }
+
+    private void onProfileChanged(ProfileUiState state) {
+        viewModel.setActiveAccount(state == null ? null : state.getActiveAccount());
     }
 
     private void render(ContributeUiState state) {
@@ -95,7 +114,11 @@ public final class ContributeSheetController {
         if (state.loading || state.error != null) {
             return;
         }
-        bindSummary(state.summary);
+        userInformation.setVisibility(state.showUserInformation ? View.VISIBLE : View.GONE);
+        challenges.setVisibility(state.showChallenges ? View.VISIBLE : View.GONE);
+        if (state.showUserInformation && state.summary != null) {
+            bindSummary(state.summary);
+        }
         actionAdapter.submitList(state.actions);
         missionAdapter.submitList(state.missions);
         boolean hasMissions = !state.missions.isEmpty();

@@ -191,7 +191,9 @@ public class MainActivity extends FragmentActivity {
                     || errorId != null) {
                 openSecurity(errorId);
             } else {
-                openEventCreation();
+                bottomSheetController.showSection(MainSection.CONTRIBUTE, false);
+                navigationController.selectSection(MainSection.CONTRIBUTE);
+                bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
             }
         }
         installBackBehavior();
