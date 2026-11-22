@@ -90,8 +90,8 @@ public final class SharedPreferencesProfileRepository implements ProfileReposito
             Account existing = accounts.get(index);
             if (existing.getId().equals(account.getId())) {
                 accounts.set(index, new Account(existing.getId(), account.getName(),
-                        account.getXp(), account.getLevel(), account.getLevelName(),
-                        account.getAvatar(), existing.getKey()));
+                        account.getDescription(), account.getXp(), account.getLevel(),
+                        account.getLevelName(), account.getAvatar(), existing.getKey()));
                 return writeAccounts(accounts);
             }
         }
@@ -172,11 +172,12 @@ public final class SharedPreferencesProfileRepository implements ProfileReposito
         return preferences.edit().putString(ACCOUNTS, encoded.toString()).commit();
     }
 
-    private JSONObject toJson(Account account) {
+    static JSONObject toJson(Account account) {
         try {
             return new JSONObject()
                     .put("id", account.getId())
                     .put("name", account.getName())
+                    .put("description", account.getDescription())
                     .put("xp", account.getXp())
                     .put("level", account.getLevel())
                     .put("levelName", account.getLevelName())
@@ -187,9 +188,9 @@ public final class SharedPreferencesProfileRepository implements ProfileReposito
         }
     }
 
-    private Account fromJson(JSONObject json) throws JSONException {
+    static Account fromJson(JSONObject json) throws JSONException {
         return new Account(json.getString("id"), json.getString("name"),
-                json.getLong("xp"), json.getInt("level"), json.getString("levelName"),
-                json.getString("avatar"), json.getString("key"));
+                json.optString("description", ""), json.getLong("xp"), json.getInt("level"),
+                json.getString("levelName"), json.getString("avatar"), json.getString("key"));
     }
 }

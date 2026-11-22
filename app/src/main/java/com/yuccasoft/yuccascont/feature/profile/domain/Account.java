@@ -7,6 +7,7 @@ import java.util.Objects;
 public final class Account {
     private final String id;
     private final String name;
+    private final String description;
     private final long xp;
     private final int level;
     private final String levelName;
@@ -15,8 +16,14 @@ public final class Account {
 
     public Account(String id, String name, long xp, int level, String levelName,
                    String avatar, String key) {
+        this(id, name, "", xp, level, levelName, avatar, key);
+    }
+
+    public Account(String id, String name, String description, long xp, int level,
+                   String levelName, String avatar, String key) {
         this.id = requireText(id, "id");
         this.name = requireText(name, "name");
+        this.description = description == null ? "" : description.trim();
         if (xp < 0) {
             throw new IllegalArgumentException("xp cannot be negative");
         }
@@ -36,6 +43,10 @@ public final class Account {
 
     public String getName() {
         return name;
+    }
+
+    public String getDescription() {
+        return description;
     }
 
     public long getXp() {

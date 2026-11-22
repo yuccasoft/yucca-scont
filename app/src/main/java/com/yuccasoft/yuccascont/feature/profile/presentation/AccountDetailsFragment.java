@@ -45,6 +45,10 @@ public final class AccountDetailsFragment extends Fragment {
             fields.setVisibility(View.VISIBLE);
             missing.setVisibility(View.GONE);
             setText(view, R.id.account_details_name, account.getName());
+            setText(view, R.id.account_details_description,
+                    account.getDescription().isEmpty()
+                            ? getString(R.string.profile_avatar_not_set)
+                            : account.getDescription());
             setText(view, R.id.account_details_id, account.getId());
             setText(view, R.id.account_details_xp, String.valueOf(account.getXp()));
             setText(view, R.id.account_details_level, String.valueOf(account.getLevel()));

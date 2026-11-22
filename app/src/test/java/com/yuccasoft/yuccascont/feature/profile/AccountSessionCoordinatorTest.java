@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 import com.yuccasoft.yuccascont.feature.profile.data.ProfileRepository;
 import com.yuccasoft.yuccascont.feature.profile.domain.Account;
+import com.yuccasoft.yuccascont.feature.profile.domain.FeatureAccessPolicy;
+import com.yuccasoft.yuccascont.feature.profile.domain.FeatureAccessPolicy.Feature;
 import com.yuccasoft.yuccascont.feature.profile.session.AccountSecurityInitializer;
 import com.yuccasoft.yuccascont.feature.profile.session.AccountSessionCoordinator;
 import com.yuccasoft.yuccascont.security.key.SecurityKeyReference;
@@ -122,8 +124,61 @@ public class AccountSessionCoordinatorTest {
         assertEquals(second, initializer.lastAccount);
     }
 
+    @Test
+    public void accessChangesOnlyAfterTargetSecurityActivationCompletes() {
+        Account levelZero = account("level-zero", 0);
+        Account levelTen = account("level-ten", 10);
+        FakeRepository levelRepository = new FakeRepository(levelZero,
+                Arrays.asList(levelZero, levelTen));
+        FakeInitializer levelInitializer = new FakeInitializer();
+        AccountSessionCoordinator levelCoordinator = new AccountSessionCoordinator(levelRepository,
+                levelInitializer);
+        levelCoordinator.setListener(new RecordingListener(levelRepository));
+
+        assertFalse(FeatureAccessPolicy.canAccess(levelCoordinator.getActiveAccount(),
+                Feature.PROFILE));
+        levelCoordinator.switchAccount(levelTen.getId());
+        assertFalse(FeatureAccessPolicy.canAccess(levelCoordinator.getActiveAccount(),
+                Feature.BUSINESS));
+
+        levelInitializer.pending.ready();
+
+        assertTrue(levelInitializer.activated);
+        assertTrue(FeatureAccessPolicy.canAccess(levelCoordinator.getActiveAccount(),
+                Feature.BUSINESS));
+    }
+
+    @Test
+    public void downgradeRemovesRestrictedAccessAfterSuccessfulSwitch() {
+        Account levelTen = account("level-ten", 10);
+        Account levelZero = account("level-zero", 0);
+        FakeRepository levelRepository = new FakeRepository(levelTen,
+                Arrays.asList(levelTen, levelZero));
+        FakeInitializer levelInitializer = new FakeInitializer();
+        AccountSessionCoordinator levelCoordinator = new AccountSessionCoordinator(levelRepository,
+                levelInitializer);
+        levelCoordinator.setListener(new RecordingListener(levelRepository));
+
+        assertTrue(FeatureAccessPolicy.canAccess(levelCoordinator.getActiveAccount(),
+                Feature.BUSINESS));
+        levelCoordinator.switchAccount(levelZero.getId());
+        levelInitializer.pending.ready();
+
+        assertTrue(levelInitializer.activated);
+        assertFalse(FeatureAccessPolicy.canAccess(levelCoordinator.getActiveAccount(),
+                Feature.PROFILE));
+        assertFalse(FeatureAccessPolicy.canAccess(levelCoordinator.getActiveAccount(),
+                Feature.BUSINESS));
+        assertTrue(FeatureAccessPolicy.canAccess(levelCoordinator.getActiveAccount(),
+                Feature.EXPLORE));
+    }
+
     private Account account(String id) {
-        return new Account(id, id, 0, 1, "Scout", "",
+        return account(id, 1);
+    }
+
+    private Account account(String id, int level) {
+        return new Account(id, id, 0, level, "Scout", "",
                 SecurityKeyReference.fromAccountSeed(id).getValue());
     }
 

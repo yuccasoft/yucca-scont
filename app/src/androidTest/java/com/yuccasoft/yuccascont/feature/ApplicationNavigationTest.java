@@ -2,6 +2,7 @@ package com.yuccasoft.yuccascont.feature;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Notification;
@@ -33,11 +34,16 @@ import com.yuccasoft.yuccascont.feature.explore.repository.MockExploreEventRepos
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Assume;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestName;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class ApplicationNavigationTest {
+    @Rule
+    public final TestName testName = new TestName();
+
     private Context context;
     private UiDevice device;
     private SecurityErrorRepository repository;
@@ -58,16 +64,35 @@ public class ApplicationNavigationTest {
             + "/.presentation.startup.StartupActivity");
         executeShell("cmd statusbar collapse");
         device.waitForIdle();
-        UiObject2 map = device.wait(Until.findObject(By.res(context.getPackageName(),
-            "map_view")), 15000);
-        if (map == null) {
+        UiObject2 addEvent = device.wait(Until.findObject(By.text(
+                context.getString(R.string.event_add_title))), 15000);
+        if (addEvent == null) {
             StringBuilder visibleViews = new StringBuilder();
             for (UiObject2 object : device.findObjects(By.pkg(context.getPackageName()))) {
                 visibleViews.append(object.getResourceName()).append(':')
                         .append(object.getText()).append('\n');
             }
-            throw new AssertionError("Explore did not open. Visible app views:\n" + visibleViews);
+            throw new AssertionError("Add Event did not open. Visible app views:\n"
+                    + visibleViews);
         }
+        if (!"addEventIsInitialDestinationAndFullScreen".equals(testName.getMethodName())) {
+            device.findObject(By.res(context.getPackageName(), "fragment_header_back")).click();
+            device.wait(Until.findObject(By.res(context.getPackageName(), "nav_explore")), 10000);
+        }
+    }
+
+    @Test
+    public void addEventIsInitialDestinationAndFullScreen() {
+        assertNotNull(device.findObject(By.text(context.getString(R.string.event_add_title))));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "event_workflow_host")));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "fragment_header_back")));
+        assertNull(device.findObject(By.res(context.getPackageName(), "nav_explore")));
+        assertNull(device.findObject(By.res(context.getPackageName(), "main_bottom_sheet")));
+
+        Rect bounds = device.findObject(By.res(context.getPackageName(), "event_workflow_host"))
+                .getVisibleBounds();
+        assertTrue(bounds.width() >= device.getDisplayWidth() * 0.95f);
+        assertTrue(bounds.height() >= device.getDisplayHeight() * 0.9f);
     }
 
     @Test
@@ -82,30 +107,9 @@ public class ApplicationNavigationTest {
     }
 
         @Test
-        public void businessChildDestinationsReturnToPreservedCommunityAndMap() {
-        device.findObject(By.res(context.getPackageName(), "nav_business")).click();
-        expandSheet();
-        assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.business_my_community))), 10000));
-        assertNotNull(device.findObject(By.text(context.getString(
-            R.string.business_visibility_notice))));
-
-        device.findObject(By.res(context.getPackageName(), "fragment_header_action")).click();
-        assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.notifications_title))), 10000));
-        assertNotNull(device.findObject(By.text(context.getString(
-            R.string.notifications_empty_title))));
-        device.pressBack();
-        assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.business_my_community))), 10000));
-
-        device.findObject(By.res(context.getPackageName(), "business_view_profile")).click();
-        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
-            "profile_placeholder")), 10000));
-        device.pressBack();
-        assertNotNull(device.wait(Until.findObject(By.text(
-            context.getString(R.string.business_my_community))), 10000));
-        assertNotNull(device.findObject(By.res(context.getPackageName(), "map_view")));
+        public void unavailableBusinessCannotBeOpened() {
+        assertNull(device.findObject(By.res(context.getPackageName(), "nav_business")));
+        assertTrue(device.findObject(By.res(context.getPackageName(), "nav_explore")).isSelected());
         }
 
         @Test
@@ -181,10 +185,7 @@ public class ApplicationNavigationTest {
         assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
             "contribute_missions_title")), 10000));
         assertNotNull(device.findObject(By.res(context.getPackageName(), "map_attribution")));
-        device.findObject(By.res(context.getPackageName(), "nav_business")).click();
-        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
-            "business_placeholder")), 10000));
-        assertNotNull(device.findObject(By.res(context.getPackageName(), "map_attribution")));
+        assertNull(device.findObject(By.res(context.getPackageName(), "nav_business")));
         }
 
     @Test
@@ -202,6 +203,75 @@ public class ApplicationNavigationTest {
         device.pressBack();
         assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
                 "profile_current_account_card")), 10000));
+    }
+
+    @Test
+    public void accountCreationMethodsNavigateBackToSelectionAndProfile() {
+        device.findObject(By.res(context.getPackageName(), "nav_profile")).click();
+        expandSheet();
+        device.wait(Until.findObject(By.res(context.getPackageName(),
+                "profile_add_account")), 10000).click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "account_creation_methods")), 10000));
+
+        device.findObject(By.text(context.getString(
+                R.string.profile_account_creation_anonymous))).click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "account_creation_name")), 10000));
+        device.pressBack();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "account_creation_methods")), 10000));
+
+        device.findObject(By.text(context.getString(
+                R.string.profile_account_creation_import))).click();
+        assertNotNull(device.wait(Until.findObject(By.text(context.getString(
+                R.string.profile_account_creation_under_construction))), 10000));
+        device.pressBack();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "account_creation_methods")), 10000));
+
+        device.findObject(By.text(context.getString(
+                R.string.profile_account_creation_username_password))).click();
+        assertNotNull(device.wait(Until.findObject(By.text(context.getString(
+                R.string.profile_account_creation_under_construction))), 10000));
+        device.pressBack();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "account_creation_methods")), 10000));
+        device.pressBack();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "profile_current_account_card")), 10000));
+    }
+
+    @Test
+    public void successfulAnonymousCreationOpensSuccessAndAddsInactiveAccount() {
+        device.findObject(By.res(context.getPackageName(), "nav_profile")).click();
+        expandSheet();
+        String activeName = device.findObject(By.res(context.getPackageName(),
+                "profile_current_name")).getText();
+        device.findObject(By.res(context.getPackageName(), "profile_add_account")).click();
+        device.wait(Until.findObject(By.text(context.getString(
+                R.string.profile_account_creation_anonymous))), 10000).click();
+        String accountName = "Anonymous " + System.currentTimeMillis();
+        device.wait(Until.findObject(By.res(context.getPackageName(),
+                "account_creation_name")), 10000).setText(accountName);
+        device.findObject(By.res(context.getPackageName(), "account_creation_description"))
+                .setText("Created by navigation test");
+        device.findObject(By.res(context.getPackageName(), "account_creation_submit")).click();
+
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "account_creation_success_name")), 30000));
+        assertEquals(accountName, device.findObject(By.res(context.getPackageName(),
+                "account_creation_success_name")).getText());
+        assertEquals(context.getString(R.string.profile_account_creation_success_level, 0),
+                device.findObject(By.res(context.getPackageName(),
+                        "account_creation_success_level")).getText());
+        device.findObject(By.res(context.getPackageName(),
+                "account_creation_return_profile")).click();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "profile_current_account_card")), 10000));
+        assertEquals(activeName, device.findObject(By.res(context.getPackageName(),
+                "profile_current_name")).getText());
+        assertNotNull(device.findObject(By.text(accountName)));
     }
 
     private void expandSheet() {
@@ -277,14 +347,15 @@ public class ApplicationNavigationTest {
     }
 
     @Test
-    public void allNavigationItemsRemainVisibleWhenSheetIsExpanded() {
+    public void accessibleNavigationItemsRemainVisibleWhenSheetIsExpanded() {
         expandSheet();
-        String[] navigationIds = {"nav_explore", "nav_profile", "nav_contribute", "nav_business"};
+        String[] navigationIds = {"nav_explore", "nav_profile", "nav_contribute"};
         for (String navigationId : navigationIds) {
             UiObject2 item = device.findObject(By.res(context.getPackageName(), navigationId));
             assertNotNull("Navigation item not found: " + navigationId, item);
             assertTrue(item.getVisibleBounds().height() > 0);
         }
+        assertNull(device.findObject(By.res(context.getPackageName(), "nav_business")));
     }
 
         @Test

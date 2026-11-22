@@ -6,6 +6,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.ViewModelStoreOwner;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -29,6 +30,7 @@ public final class ProfileSheetController {
     private final ImageView currentAvatar;
     private final View currentAccountCard;
     private final ProfileAccountAdapter adapter;
+    private final Observer<ProfileUiState> stateObserver = this::render;
 
     public ProfileSheetController(Activity activity, View root) {
         this.activity = activity;
@@ -54,11 +56,11 @@ public final class ProfileSheetController {
         root.findViewById(R.id.profile_empty_add).setOnClickListener(addAccount);
         MaterialButton retry = root.findViewById(R.id.profile_retry);
         retry.setOnClickListener(ignored -> viewModel.load());
-        viewModel.getState().observe((LifecycleOwner) activity, this::render);
+        viewModel.getState().observe((LifecycleOwner) activity, stateObserver);
     }
 
     public void destroy() {
-        viewModel.getState().removeObservers((LifecycleOwner) activity);
+        viewModel.getState().removeObserver(stateObserver);
     }
 
     private void render(ProfileUiState state) {

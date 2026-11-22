@@ -12,6 +12,7 @@ import com.yuccasoft.yuccascont.feature.profile.data.ProfileRepository;
 import com.yuccasoft.yuccascont.feature.profile.domain.Account;
 import com.yuccasoft.yuccascont.feature.profile.domain.AccountRemovalResult;
 import com.yuccasoft.yuccascont.feature.profile.domain.AccountResult;
+import com.yuccasoft.yuccascont.feature.profile.domain.CreateAccountRequest;
 import com.yuccasoft.yuccascont.feature.profile.domain.RemoveAccountRequest;
 import com.yuccasoft.yuccascont.feature.profile.domain.UpdateAccountRequest;
 import com.yuccasoft.yuccascont.security.key.SecurityKeyReference;
@@ -42,7 +43,39 @@ public class DefaultAccountManagementTest {
     }
 
     @Test
-    public void updatePreservesSecurityIdentityAssociation() {
+    public void createProducesLevelZeroAccountWithDescriptionAndUniqueIdentity() {
+        AccountResult first = management.createAccount(new CreateAccountRequest(
+                "Ari", "Local helper", "Newcomer", ""));
+        AccountResult second = management.createAccount(new CreateAccountRequest(
+                "Mina", null, "Newcomer", ""));
+
+        assertTrue(first.isSuccess());
+        assertTrue(second.isSuccess());
+        assertEquals(0, first.getAccount().getLevel());
+        assertEquals("Local helper", first.getAccount().getDescription());
+        assertTrue(second.getAccount().getDescription().isEmpty());
+        assertNotEquals(first.getAccount().getId(), second.getAccount().getId());
+        assertNotEquals(first.getAccount().getKey(), second.getAccount().getKey());
+        assertEquals(active.getId(), repository.getActiveAccount().getId());
+    }
+
+    @Test
+    public void createReportsRepositoryWriteFailure() {
+        repository.addSucceeds = false;
+
+        AccountResult result = management.createAccount(new CreateAccountRequest(
+                "Ari", "", "Newcomer", ""));
+
+        assertFalse(result.isSuccess());
+        assertEquals(active.getId(), repository.getActiveAccount().getId());
+    }
+
+    @Test
+    public void updatePreservesSecurityIdentityAssociationAndOmittedDescription() {
+        Account described = new Account(active.getId(), active.getName(), "Existing description",
+                active.getXp(), active.getLevel(), active.getLevelName(), active.getAvatar(),
+                active.getKey());
+        repository.updateAccount(described);
         String replacementKey = account("other").getKey();
         AccountResult result = management.updateAccount(new UpdateAccountRequest(
                 active.getId(), "Updated", 42, 3, "Pathfinder", "avatar"));
@@ -51,6 +84,7 @@ public class DefaultAccountManagementTest {
         assertEquals(active.getKey(), result.getAccount().getKey());
         assertNotEquals(replacementKey, result.getAccount().getKey());
         assertEquals("Updated", repository.getAccount(active.getId()).getName());
+        assertEquals("Existing description", result.getAccount().getDescription());
     }
 
     @Test
@@ -103,6 +137,7 @@ public class DefaultAccountManagementTest {
         final List<Account> accounts;
         Account active;
         String legacyId;
+        boolean addSucceeds = true;
 
         FakeRepository(Account legacy, Account active, Account removable) {
             accounts = new ArrayList<>();
@@ -126,7 +161,9 @@ public class DefaultAccountManagementTest {
 
         @Override public Account getActiveAccount() { return active; }
         @Override public boolean setActiveAccount(String accountId) { return false; }
-        @Override public boolean addAccount(Account account) { return accounts.add(account); }
+        @Override public boolean addAccount(Account account) {
+            return addSucceeds && accounts.add(account);
+        }
 
         @Override
         public boolean updateAccount(Account account) {

@@ -45,13 +45,25 @@ public final class DefaultAccountManagement implements AccountManagement {
 
     @Override
     public AccountResult createAccount(CreateAccountRequest request) {
+        AccountResult prepared = prepareCreatedAccount(request);
+        return prepared.isSuccess() ? persistCreatedAccount(prepared.getAccount()) : prepared;
+    }
+
+    @Override
+    public AccountResult prepareCreatedAccount(CreateAccountRequest request) {
         if (request == null) {
             return AccountResult.failure("Create request is required");
         }
-        Account account = new Account(UUID.randomUUID().toString(), request.getName(), 0, 0,
-                request.getLevelName(), request.getAvatar(),
+        Account account = new Account(UUID.randomUUID().toString(), request.getName(),
+                request.getDescription(), 0, 0, request.getLevelName(), request.getAvatar(),
                 SecurityKeyReference.create().getValue());
-        return repository.addAccount(account) ? AccountResult.success(account)
+        return AccountResult.success(account);
+    }
+
+    @Override
+    public AccountResult persistCreatedAccount(Account account) {
+        return account != null && repository.addAccount(account)
+                ? AccountResult.success(account)
                 : AccountResult.failure("Unable to create account");
     }
 
@@ -74,8 +86,11 @@ public final class DefaultAccountManagement implements AccountManagement {
         if (existing == null) {
             return AccountResult.failure("Account does not exist");
         }
-        Account updated = new Account(existing.getId(), request.getName(), request.getXp(),
-                request.getLevel(), request.getLevelName(), request.getAvatar(), existing.getKey());
+        String description = request.hasDescription()
+                ? request.getDescription() : existing.getDescription();
+        Account updated = new Account(existing.getId(), request.getName(), description,
+                request.getXp(), request.getLevel(), request.getLevelName(),
+                request.getAvatar(), existing.getKey());
         return repository.updateAccount(updated) ? AccountResult.success(updated)
                 : AccountResult.failure("Unable to update account");
     }

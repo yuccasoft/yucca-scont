@@ -21,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -29,9 +30,19 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.ExploreMapController;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapConfiguration;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapLocationController;
+import com.yuccasoft.yuccascont.feature.profile.presentation.AccountCreationMethod;
+import com.yuccasoft.yuccascont.feature.profile.presentation.AccountCreationSuccessFragment;
+import com.yuccasoft.yuccascont.feature.profile.presentation.AccountCreationUiState;
 import com.yuccasoft.yuccascont.feature.profile.presentation.AccountDetailsFragment;
 import com.yuccasoft.yuccascont.feature.profile.presentation.AddAccountFragment;
+import com.yuccasoft.yuccascont.feature.profile.presentation.AnonymousAccountCreationFragment;
+import com.yuccasoft.yuccascont.feature.profile.presentation.ImportAccountCreationFragment;
+import com.yuccasoft.yuccascont.feature.profile.presentation.ProfileUiState;
+import com.yuccasoft.yuccascont.feature.profile.presentation.UsernamePasswordAccountCreationFragment;
+import com.yuccasoft.yuccascont.feature.profile.presentation.ProfileViewModel;
 import com.yuccasoft.yuccascont.feature.profile.domain.Account;
+import com.yuccasoft.yuccascont.feature.profile.domain.FeatureAccessPolicy;
+import com.yuccasoft.yuccascont.feature.profile.domain.FeatureAccessPolicy.Feature;
 import com.yuccasoft.yuccascont.feature.contribute.action.ContributionAction;
 import com.yuccasoft.yuccascont.feature.contribute.event.composition.EventCompositionFragment;
 import com.yuccasoft.yuccascont.feature.contribute.event.model.EventSubmissionResult;
@@ -81,6 +92,7 @@ public class MainActivity extends FragmentActivity {
     private MainNavigationController navigationController;
     private ActivityResultLauncher<String> notificationPermissionLauncher;
     private ActivityResultLauncher<String[]> locationPermissionLauncher;
+    private Account activeAccount;
     private boolean securityVisible;
     private boolean eventWorkflowVisible;
 
@@ -110,6 +122,8 @@ public class MainActivity extends FragmentActivity {
         navigationController = new MainNavigationController(navigation, this::onSectionSelected);
         navigation.setSelectedItemId(bottomSheetController.getSelectedSection()
                 .getNavigationItemId());
+        ProfileViewModel profileViewModel = new ViewModelProvider(this).get(ProfileViewModel.class);
+        profileViewModel.getState().observe(this, this::applyFeatureAccess);
         navigation.setElevation(dp(20));
         navigation.addOnLayoutChangeListener((view, left, top, right, bottom,
                                                oldLeft, oldTop, oldRight, oldBottom) ->
@@ -162,7 +176,7 @@ public class MainActivity extends FragmentActivity {
                 && savedInstanceState.getBoolean(STATE_SECURITY_VISIBLE, false);
         eventWorkflowVisible = savedInstanceState != null
             && savedInstanceState.getBoolean(STATE_EVENT_WORKFLOW_VISIBLE, false);
-        setEventWorkflowVisibility(eventWorkflowVisible);
+        setEventWorkflowVisibility(eventWorkflowVisible && !securityVisible);
         if (securityVisible) {
             sectionContent.setVisibility(View.GONE);
             securitySection.setVisibility(View.VISIBLE);
@@ -176,6 +190,8 @@ public class MainActivity extends FragmentActivity {
             if (DESTINATION_SECURITY.equals(getIntent().getStringExtra(EXTRA_DESTINATION))
                     || errorId != null) {
                 openSecurity(errorId);
+            } else {
+                openEventCreation();
             }
         }
         installBackBehavior();
@@ -266,7 +282,8 @@ public class MainActivity extends FragmentActivity {
     }
 
     public void openEventCreation() {
-        navigationController.selectSection(MainSection.CONTRIBUTE);
+        openEventComposition(new ContributionAction("EVENT", R.string.event_add_title,
+                R.drawable.ic_action_event, true, false, 0));
     }
 
     public void openEventComposition(ContributionAction action) {
@@ -309,6 +326,10 @@ public class MainActivity extends FragmentActivity {
     }
 
     public void openSecurity(String errorId) {
+        if (eventWorkflowVisible) {
+            suspendEventWorkflowFragment();
+            setEventWorkflowVisibility(false);
+        }
         securityVisible = true;
         sectionContent.setVisibility(View.GONE);
         securitySection.setVisibility(View.VISIBLE);
@@ -335,11 +356,35 @@ public class MainActivity extends FragmentActivity {
     }
 
     public void openAddAccount() {
-        eventWorkflowVisible = true;
-        setEventWorkflowVisibility(true);
-        getSupportFragmentManager().beginTransaction()
-                .replace(R.id.event_workflow_host, new AddAccountFragment(), "add_account")
-                .commit();
+        new ViewModelProvider(this).get(ProfileViewModel.class).beginAccountCreation();
+        showAccountCreationSelection();
+    }
+
+    public void openAccountCreationMethod(AccountCreationMethod method) {
+        if (method == null) {
+            return;
+        }
+        switch (method.getDestination()) {
+            case ANONYMOUS:
+                showAccountCreationFragment(new AnonymousAccountCreationFragment(),
+                        "account_creation_anonymous");
+                break;
+            case IMPORT:
+                showAccountCreationFragment(new ImportAccountCreationFragment(),
+                        "account_creation_import");
+                break;
+            case USERNAME_PASSWORD:
+                showAccountCreationFragment(new UsernamePasswordAccountCreationFragment(),
+                        "account_creation_username_password");
+                break;
+            default:
+                throw new IllegalStateException("Unsupported account creation destination");
+        }
+    }
+
+    public void showAccountCreationSuccess() {
+        showAccountCreationFragment(new AccountCreationSuccessFragment(),
+                "account_creation_success");
     }
 
     public void closeAddAccount() {
@@ -348,7 +393,23 @@ public class MainActivity extends FragmentActivity {
         setEventWorkflowVisibility(false);
     }
 
+    private void showAccountCreationSelection() {
+        showAccountCreationFragment(new AddAccountFragment(), "add_account");
+    }
+
+    private void showAccountCreationFragment(Fragment fragment, String tag) {
+        eventWorkflowVisible = true;
+        setEventWorkflowVisibility(true);
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.event_workflow_host, fragment, tag)
+                .commit();
+    }
+
     private void onSectionSelected(MainSection section) {
+        if (!canAccess(section)) {
+            fallbackToExplore();
+            return;
+        }
         MainSection previousSection = bottomSheetController.getSelectedSection();
         boolean isNewSection = previousSection != section;
         closeSecurity();
@@ -396,6 +457,36 @@ public class MainActivity extends FragmentActivity {
         openEventComposition(action);
     }
 
+    private void applyFeatureAccess(ProfileUiState state) {
+        activeAccount = state == null ? null : state.getActiveAccount();
+        for (MainSection section : MainSection.values()) {
+            navigationController.setSectionAvailable(section, canAccess(section));
+        }
+        if (!canAccess(bottomSheetController.getSelectedSection())) {
+            fallbackToExplore();
+        }
+    }
+
+    private boolean canAccess(MainSection section) {
+        Feature feature;
+        if (section == MainSection.PROFILE) {
+            feature = Feature.PROFILE;
+        } else if (section == MainSection.CONTRIBUTE) {
+            feature = Feature.CONTRIBUTE;
+        } else if (section == MainSection.BUSINESS) {
+            feature = Feature.BUSINESS;
+        } else {
+            feature = Feature.EXPLORE;
+        }
+        return FeatureAccessPolicy.canAccess(activeAccount, feature);
+    }
+
+    private void fallbackToExplore() {
+        closeSecurity();
+        bottomSheetController.showSection(MainSection.EXPLORE, false);
+        navigationController.selectSection(MainSection.EXPLORE);
+    }
+
     private void setEventWorkflowVisibility(boolean visible) {
         eventWorkflowHost.setVisibility(visible ? View.VISIBLE : View.GONE);
         mainBottomSheet.setVisibility(visible ? View.GONE : View.VISIBLE);
@@ -416,6 +507,26 @@ public class MainActivity extends FragmentActivity {
         }
     }
 
+    private void suspendEventWorkflowFragment() {
+        getSupportFragmentManager().executePendingTransactions();
+        Fragment fragment = getSupportFragmentManager()
+                .findFragmentById(R.id.event_workflow_host);
+        if (fragment != null && !fragment.isDetached()) {
+            getSupportFragmentManager().beginTransaction().detach(fragment).commitNow();
+        }
+    }
+
+    private void resumeEventWorkflowFragment() {
+        Fragment fragment = getSupportFragmentManager()
+                .findFragmentByTag("event_composition");
+        if (fragment == null) {
+            fragment = getSupportFragmentManager().findFragmentById(R.id.event_workflow_host);
+        }
+        if (fragment != null && fragment.isDetached()) {
+            getSupportFragmentManager().beginTransaction().attach(fragment).commitNow();
+        }
+    }
+
     private void closeSecurity() {
         if (!securityVisible) {
             return;
@@ -429,26 +540,41 @@ public class MainActivity extends FragmentActivity {
         if (fragment != null) {
             getSupportFragmentManager().beginTransaction().remove(fragment).commit();
         }
+        if (eventWorkflowVisible) {
+            resumeEventWorkflowFragment();
+            setEventWorkflowVisibility(true);
+        }
     }
 
     private void installBackBehavior() {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (securityVisible) {
+                    closeSecurity();
+                    return;
+                }
                 if (eventWorkflowVisible) {
                     Fragment flow = getSupportFragmentManager()
                             .findFragmentById(R.id.event_workflow_host);
                     if (flow instanceof EventCompositionFragment) {
                         ((EventCompositionFragment) flow).onBackRequested();
-                    } else if (flow instanceof AddAccountFragment) {
+                    } else if (flow instanceof AddAccountFragment
+                            || flow instanceof AccountCreationSuccessFragment) {
                         closeAddAccount();
+                    } else if (flow instanceof AnonymousAccountCreationFragment) {
+                        AccountCreationUiState creationState = new ViewModelProvider(MainActivity.this)
+                                .get(ProfileViewModel.class).getCreationState().getValue();
+                        if (creationState == null || creationState.getStatus()
+                                != AccountCreationUiState.Status.SUBMITTING) {
+                            showAccountCreationSelection();
+                        }
+                    } else if (flow instanceof ImportAccountCreationFragment
+                            || flow instanceof UsernamePasswordAccountCreationFragment) {
+                        showAccountCreationSelection();
                     } else {
                         returnToExploreAfterSubmission();
                     }
-                    return;
-                }
-                if (securityVisible) {
-                    closeSecurity();
                     return;
                 }
                 if (bottomSheetController.handleBusinessBack()) {
