@@ -6,10 +6,13 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
+import com.yuccasoft.yuccascont.feature.profile.data.SharedPreferencesProfileRepository;
+import com.yuccasoft.yuccascont.feature.profile.domain.Account;
 import com.yuccasoft.yuccascont.notification.SecurityErrorRepository;
 import com.yuccasoft.yuccascont.notification.SecurityNotificationManager;
 import com.yuccasoft.yuccascont.security.initialization.SecurityInitializationState;
 import com.yuccasoft.yuccascont.security.initialization.SecurityInitializer;
+import com.yuccasoft.yuccascont.security.key.SecurityKeyReference;
 
 public final class StartupViewModel extends ViewModel {
     private final SecurityInitializer initializer;
@@ -28,6 +31,7 @@ public final class StartupViewModel extends ViewModel {
         @Override
         public void onComplete(com.yuccasoft.yuccascont.security.initialization
                 .SecurityInitializationResult result) {
+            initializer.activate();
             errors.resolveAll();
             notifications.cancelAll();
             state.setValue(StartupState.READY);
@@ -42,7 +46,14 @@ public final class StartupViewModel extends ViewModel {
     };
 
     public StartupViewModel(Context context) {
-        initializer = SecurityInitializer.getInstance(context.getApplicationContext());
+        Context applicationContext = context.getApplicationContext();
+        SharedPreferencesProfileRepository profiles =
+                new SharedPreferencesProfileRepository(applicationContext);
+        Account activeAccount = profiles.getActiveAccount();
+        initializer = activeAccount != null && !profiles.isLegacyAccount(activeAccount)
+                ? SecurityInitializer.getInstance(applicationContext,
+                        SecurityKeyReference.fromValue(activeAccount.getKey()))
+                : SecurityInitializer.getInstance(applicationContext);
         errors = new SecurityErrorRepository(context);
         notifications = new SecurityNotificationManager(context);
     }

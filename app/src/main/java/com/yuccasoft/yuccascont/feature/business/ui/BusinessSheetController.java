@@ -13,6 +13,8 @@ import com.yuccasoft.yuccascont.MainActivity;
 import com.yuccasoft.yuccascont.R;
 import com.yuccasoft.yuccascont.feature.business.model.CommunitySummary;
 import com.yuccasoft.yuccascont.feature.business.viewmodel.BusinessViewModel;
+import com.yuccasoft.yuccascont.feature.navigation.FragmentHeader;
+import com.yuccasoft.yuccascont.feature.profile.presentation.ProfileSheetController;
 
 public final class BusinessSheetController {
     private final Activity activity;
@@ -23,6 +25,7 @@ public final class BusinessSheetController {
     private final TextView communityDescription;
     private final ImageView communityLogo;
     private final BusinessViewModel viewModel;
+    private ProfileSheetController profileController;
     private boolean childVisible;
 
     public BusinessSheetController(Activity activity, View root) {
@@ -36,10 +39,11 @@ public final class BusinessSheetController {
         viewModel = new ViewModelProvider((androidx.lifecycle.ViewModelStoreOwner) activity)
                 .get(BusinessViewModel.class);
 
+        FragmentHeader.bindRoot(root, R.string.business_your_community);
+        FragmentHeader.configureAction(root, R.drawable.ic_notification_bell,
+                R.string.business_open_notifications, ignored -> showNotifications());
         viewModel.getCommunity().observe((androidx.lifecycle.LifecycleOwner) activity,
                 this::renderCommunity);
-        root.findViewById(R.id.business_notifications_button).setOnClickListener(
-                ignored -> showNotifications());
         root.findViewById(R.id.business_view_profile).setOnClickListener(
                 ignored -> showProfile());
     }
@@ -54,6 +58,7 @@ public final class BusinessSheetController {
 
     public void destroy() {
         viewModel.getCommunity().removeObservers((androidx.lifecycle.LifecycleOwner) activity);
+        destroyProfileController();
     }
 
     private void renderCommunity(CommunitySummary summary) {
@@ -71,8 +76,8 @@ public final class BusinessSheetController {
     private void showNotifications() {
         View notifications = LayoutInflater.from(activity)
                 .inflate(R.layout.sheet_business_notifications, childContainer, false);
-        notifications.findViewById(R.id.business_child_back)
-                .setOnClickListener(ignored -> returnToBusiness());
+        FragmentHeader.bindSecondary(notifications, R.string.notifications_title,
+                this::returnToBusiness);
         showChild(notifications);
     }
 
@@ -83,10 +88,8 @@ public final class BusinessSheetController {
         View profileSection = LayoutInflater.from(activity)
                 .inflate(R.layout.sheet_section_profile, profileContent, false);
         profileContent.addView(profileSection);
-        profile.findViewById(R.id.business_child_back)
-                .setOnClickListener(ignored -> returnToBusiness());
-        profileSection.findViewById(R.id.profile_security_button).setOnClickListener(
-                ignored -> ((MainActivity) activity).openSecurity(null));
+        FragmentHeader.bindSecondary(profile, R.string.nav_profile, this::returnToBusiness);
+        profileController = new ProfileSheetController(activity, profileSection);
         showChild(profile);
     }
 
@@ -99,9 +102,17 @@ public final class BusinessSheetController {
     }
 
     private void returnToBusiness() {
+        destroyProfileController();
         childContainer.setVisibility(View.GONE);
         childContainer.removeAllViews();
         businessContent.setVisibility(View.VISIBLE);
         childVisible = false;
+    }
+
+    private void destroyProfileController() {
+        if (profileController != null) {
+            profileController.destroy();
+            profileController = null;
+        }
     }
 }

@@ -6,55 +6,7 @@
     android:background="?attr/colorSurface"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp">
-
-        <ImageButton
-            android:id="@+id/composition_back"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/event_composition_back"
-            android:padding="12dp"
-            android:src="@drawable/ic_event_back"
-            android:tint="@color/startup_text" />
-
-        <TextView
-            android:id="@+id/composition_event_title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/startup_text"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/event_send_button"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:contentDescription="@string/event_send"
-            android:src="@drawable/ic_event_send"
-            app:backgroundTint="@color/startup_primary"
-            app:fabCustomSize="48dp"
-            app:maxImageSize="22dp"
-            app:tint="@color/white" />
-
-        <ProgressBar
-            android:id="@+id/event_send_progress"
-            style="?android:attr/progressBarStyleSmall"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginStart="8dp"
-            android:visibility="gone" />
-    </LinearLayout>
+    <include layout="@layout/component_fragment_header" />
 
     <LinearLayout
         android:id="@+id/event_submission_error"

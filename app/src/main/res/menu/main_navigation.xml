@@ -4,17 +4,21 @@
         android:id="@+id/nav_explore"
         android:icon="@drawable/ic_nav_explore"
         android:title="@string/nav_explore"
+        android:padding="0dp"
         android:checked="true" />
     <item
         android:id="@+id/nav_profile"
         android:icon="@drawable/ic_nav_profile"
+        android:padding="0dp"
         android:title="@string/nav_profile" />
     <item
         android:id="@+id/nav_contribute"
         android:icon="@drawable/ic_nav_contribute"
+        android:padding="0dp"
         android:title="@string/nav_contribute" />
     <item
         android:id="@+id/nav_business"
         android:icon="@drawable/ic_nav_business"
+        android:padding="0dp"
         android:title="@string/nav_business" />
 </menu>

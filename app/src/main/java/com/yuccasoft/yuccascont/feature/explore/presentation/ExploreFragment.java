@@ -24,6 +24,7 @@ import com.yuccasoft.yuccascont.R;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.ExploreMapController;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapConfiguration;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapLocationController;
+import com.yuccasoft.yuccascont.feature.navigation.FragmentHeader;
 import org.maplibre.android.maps.MapView;
 
 public final class ExploreFragment extends Fragment {
@@ -62,6 +63,7 @@ public final class ExploreFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         root = view;
+        FragmentHeader.bindRoot(view, R.string.nav_explore);
         mapSurface = view.findViewById(R.id.map_surface);
         mapLoading = view.findViewById(R.id.map_loading);
         mapError = view.findViewById(R.id.map_error);

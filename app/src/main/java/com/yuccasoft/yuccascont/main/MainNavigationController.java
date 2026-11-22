@@ -22,6 +22,12 @@ public final class MainNavigationController {
             listener.onSectionSelected(section);
             return true;
         });
+        navigation.setOnItemReselectedListener(item -> {
+            MainSection section = MainSection.fromNavigationItemId(item.getItemId());
+            if (section != null) {
+                listener.onSectionSelected(section);
+            }
+        });
     }
 
     public void selectSection(MainSection section) {

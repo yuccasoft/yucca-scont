@@ -20,6 +20,7 @@ import com.yuccasoft.yuccascont.feature.contribute.event.composition.EventMessag
 import com.yuccasoft.yuccascont.feature.explore.model.ExploreEvent;
 import com.yuccasoft.yuccascont.feature.explore.viewmodel.EventDetailsUiState;
 import com.yuccasoft.yuccascont.feature.explore.viewmodel.EventDetailsViewModel;
+import com.yuccasoft.yuccascont.feature.navigation.FragmentHeader;
 
 import java.util.Date;
 
@@ -27,7 +28,6 @@ final class EventDetailsSheetController {
     private final Activity activity;
     private final View root;
     private final EventDetailsViewModel viewModel;
-    private final TextView category;
     private final TextView title;
     private final TextView ranking;
     private final TextView created;
@@ -45,7 +45,7 @@ final class EventDetailsSheetController {
         this.root = root;
         viewModel = new ViewModelProvider((androidx.lifecycle.ViewModelStoreOwner) activity)
                 .get(EventDetailsViewModel.class);
-        category = root.findViewById(R.id.event_details_category);
+        FragmentHeader.bindSecondary(root, R.string.explore_event_details, onBack::run);
         title = root.findViewById(R.id.event_details_title);
         ranking = root.findViewById(R.id.event_details_ranking);
         created = root.findViewById(R.id.event_details_created);
@@ -59,7 +59,6 @@ final class EventDetailsSheetController {
         messageList.setAdapter(messageAdapter);
         messageList.setNestedScrollingEnabled(false);
 
-        root.findViewById(R.id.event_details_back).setOnClickListener(ignored -> onBack.run());
         root.findViewById(R.id.event_details_send_message).setOnClickListener(
                 ignored -> sendMessage());
         messageInput.setOnEditorActionListener((textView, actionId, event) -> {
@@ -73,7 +72,7 @@ final class EventDetailsSheetController {
     void showEvent(ExploreEvent event) {
         selectedEvent = event;
         title.setText(event.getTitle());
-        category.setText(categoryTitleResource(event.getEventType()));
+        FragmentHeader.setTitle(root, categoryTitleResource(event.getEventType()));
         ranking.setText(activity.getString(R.string.explore_event_ranking, event.getRanking()));
         Date createdAt = new Date(event.getCreatedAtEpochMillis());
         String reportTime = DateFormat.getMediumDateFormat(activity).format(createdAt) + " "

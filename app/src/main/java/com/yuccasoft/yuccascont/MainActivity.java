@@ -29,6 +29,9 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.ExploreMapController;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapConfiguration;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapLocationController;
+import com.yuccasoft.yuccascont.feature.profile.presentation.AccountDetailsFragment;
+import com.yuccasoft.yuccascont.feature.profile.presentation.AddAccountFragment;
+import com.yuccasoft.yuccascont.feature.profile.domain.Account;
 import com.yuccasoft.yuccascont.feature.contribute.action.ContributionAction;
 import com.yuccasoft.yuccascont.feature.contribute.event.composition.EventCompositionFragment;
 import com.yuccasoft.yuccascont.feature.contribute.event.model.EventSubmissionResult;
@@ -64,6 +67,7 @@ public class MainActivity extends FragmentActivity {
     private View mapError;
     private View securitySection;
     private View mainBottomSheet;
+    private View bottomSheetHeader;
     private View mapControls;
     private FrameLayout sectionContent;
     private FrameLayout mapContainer;
@@ -96,13 +100,13 @@ public class MainActivity extends FragmentActivity {
         sectionContent = findViewById(R.id.section_content);
         securitySection = findViewById(R.id.security_fragment_host);
         mainBottomSheet = findViewById(R.id.main_bottom_sheet);
+        bottomSheetHeader = findViewById(R.id.bottom_sheet_header);
         mapControls = findViewById(R.id.map_controls);
         eventWorkflowHost = findViewById(R.id.event_workflow_host);
 
         bottomSheetController = new MainBottomSheetController(this,
                 findViewById(R.id.main_bottom_sheet), sectionContent,
-            findViewById(R.id.bottom_sheet_title), this::onContributionActionSelected,
-            savedInstanceState);
+                this::onContributionActionSelected, savedInstanceState);
         navigationController = new MainNavigationController(navigation, this::onSectionSelected);
         navigation.setSelectedItemId(bottomSheetController.getSelectedSection()
                 .getNavigationItemId());
@@ -162,6 +166,7 @@ public class MainActivity extends FragmentActivity {
         if (securityVisible) {
             sectionContent.setVisibility(View.GONE);
             securitySection.setVisibility(View.VISIBLE);
+            bottomSheetHeader.setVisibility(View.GONE);
             bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
         } else {
             securitySection.setVisibility(View.GONE);
@@ -307,15 +312,53 @@ public class MainActivity extends FragmentActivity {
         securityVisible = true;
         sectionContent.setVisibility(View.GONE);
         securitySection.setVisibility(View.VISIBLE);
+        bottomSheetHeader.setVisibility(View.GONE);
         getSupportFragmentManager().beginTransaction()
                 .replace(R.id.security_fragment_host, SecurityFragment.forError(errorId), "security")
                 .commit();
         bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
     }
 
+    public void openAccountDetails(Account account) {
+        if (account == null) {
+            return;
+        }
+        securityVisible = true;
+        sectionContent.setVisibility(View.GONE);
+        securitySection.setVisibility(View.VISIBLE);
+        bottomSheetHeader.setVisibility(View.GONE);
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.security_fragment_host,
+                        AccountDetailsFragment.forAccount(account.getId()), "account_details")
+                .commit();
+        bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+    }
+
+    public void openAddAccount() {
+        eventWorkflowVisible = true;
+        setEventWorkflowVisibility(true);
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.event_workflow_host, new AddAccountFragment(), "add_account")
+                .commit();
+    }
+
+    public void closeAddAccount() {
+        removeEventWorkflowFragment();
+        eventWorkflowVisible = false;
+        setEventWorkflowVisibility(false);
+    }
+
     private void onSectionSelected(MainSection section) {
+        MainSection previousSection = bottomSheetController.getSelectedSection();
+        boolean isNewSection = previousSection != section;
         closeSecurity();
         bottomSheetController.showSection(section, true);
+        int state = bottomSheetController.getBehavior().getState();
+        if (isNewSection) {
+            bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+        } else if (state == BottomSheetBehavior.STATE_COLLAPSED) {
+            bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_HALF_EXPANDED);
+        }
     }
 
     private void keepNavigationAboveSheet() {
@@ -380,6 +423,7 @@ public class MainActivity extends FragmentActivity {
         securityVisible = false;
         securitySection.setVisibility(View.GONE);
         sectionContent.setVisibility(View.VISIBLE);
+        bottomSheetHeader.setVisibility(View.VISIBLE);
         androidx.fragment.app.Fragment fragment = getSupportFragmentManager()
                 .findFragmentById(R.id.security_fragment_host);
         if (fragment != null) {
@@ -396,6 +440,8 @@ public class MainActivity extends FragmentActivity {
                             .findFragmentById(R.id.event_workflow_host);
                     if (flow instanceof EventCompositionFragment) {
                         ((EventCompositionFragment) flow).onBackRequested();
+                    } else if (flow instanceof AddAccountFragment) {
+                        closeAddAccount();
                     } else {
                         returnToExploreAfterSubmission();
                     }

@@ -4,7 +4,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.yuccasoft.yuccascont.R;
+import com.yuccasoft.yuccascont.feature.profile.data.SharedPreferencesProfileRepository;
+import com.yuccasoft.yuccascont.feature.profile.domain.Account;
 import com.yuccasoft.yuccascont.security.exception.SecurityException;
+import com.yuccasoft.yuccascont.security.key.SecurityKeyReference;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -20,16 +23,36 @@ public final class SecurityErrorRepository {
     private static final String PREFERENCES = "yuccasoft_security_errors";
     private static final String RECORD_PREFIX = "record_";
     private static final String ACTIVE_PREFIX = "active_";
+    private static final String SCOPED_RECORD_PREFIX = "record_scoped_";
+    private static final String SCOPED_ACTIVE_PREFIX = "active_scoped_";
     private final SharedPreferences preferences;
     private final Context context;
+    private final String scopeHash;
 
     public SecurityErrorRepository(Context context) {
+        this(context, activeScope(context));
+    }
+
+    public SecurityErrorRepository(Context context, SecurityKeyReference keyReference) {
+        this(context, keyReference.toScopedHash());
+    }
+
+    private SecurityErrorRepository(Context context, String scopeHash) {
         this.context = context.getApplicationContext();
+        this.scopeHash = scopeHash;
         preferences = this.context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
     }
 
+    private static String activeScope(Context context) {
+        SharedPreferencesProfileRepository profiles =
+                new SharedPreferencesProfileRepository(context.getApplicationContext());
+        Account active = profiles.getActiveAccount();
+        return active == null || profiles.isLegacyAccount(active) ? null
+                : SecurityKeyReference.fromValue(active.getKey()).toScopedHash();
+    }
+
     public synchronized SecurityErrorRecord recordFailure(SecurityException.Code code) {
-        String activeId = preferences.getString(ACTIVE_PREFIX + code.name(), null);
+        String activeId = preferences.getString(activeKey(code), null);
         SecurityErrorRecord active = activeId == null ? null : getById(activeId);
         if (active != null && isUnresolved(active.getStatus())) {
             return active;
@@ -39,8 +62,8 @@ public final class SecurityErrorRepository {
         SecurityErrorRecord created = createRecord(UUID.randomUUID().toString(), code,
                 occurredAt, 0, SecurityErrorRecord.Status.ACTIVE);
         preferences.edit()
-                .putString(ACTIVE_PREFIX + code.name(), created.getId())
-                .putString(RECORD_PREFIX + created.getId(), serialize(created))
+                .putString(activeKey(code), created.getId())
+                .putString(recordKey(created.getId()), serialize(created))
                 .apply();
         return created;
     }
@@ -49,14 +72,16 @@ public final class SecurityErrorRepository {
         if (id == null) {
             return null;
         }
-        String serialized = preferences.getString(RECORD_PREFIX + id, null);
+        String serialized = preferences.getString(recordKey(id), null);
         return serialized == null ? null : deserialize(serialized);
     }
 
     public synchronized List<SecurityErrorRecord> getUnresolved() {
         List<SecurityErrorRecord> records = new ArrayList<>();
+        String prefix = recordPrefix();
         for (Map.Entry<String, ?> entry : preferences.getAll().entrySet()) {
-            if (!entry.getKey().startsWith(RECORD_PREFIX) || !(entry.getValue() instanceof String)) {
+            if (!entry.getKey().startsWith(prefix) || !(entry.getValue() instanceof String)
+                    || scopeHash == null && entry.getKey().startsWith(SCOPED_RECORD_PREFIX)) {
                 continue;
             }
             SecurityErrorRecord record = deserialize((String) entry.getValue());
@@ -80,10 +105,23 @@ public final class SecurityErrorRepository {
         for (SecurityErrorRecord record : getUnresolved()) {
             SecurityErrorRecord resolved = record.withStatus(
                     SecurityErrorRecord.Status.RESOLVED, resolvedAt);
-            editor.putString(RECORD_PREFIX + resolved.getId(), serialize(resolved));
-            editor.remove(ACTIVE_PREFIX + resolved.getErrorCode().name());
+            editor.putString(recordKey(resolved.getId()), serialize(resolved));
+            editor.remove(activeKey(resolved.getErrorCode()));
         }
         editor.apply();
+    }
+
+    private String recordPrefix() {
+        return scopeHash == null ? RECORD_PREFIX : SCOPED_RECORD_PREFIX + scopeHash + "_";
+    }
+
+    private String recordKey(String id) {
+        return recordPrefix() + id;
+    }
+
+    private String activeKey(SecurityException.Code code) {
+        return (scopeHash == null ? ACTIVE_PREFIX : SCOPED_ACTIVE_PREFIX + scopeHash + "_")
+                + code.name();
     }
 
     private SecurityErrorRecord createRecord(String id, SecurityException.Code code,

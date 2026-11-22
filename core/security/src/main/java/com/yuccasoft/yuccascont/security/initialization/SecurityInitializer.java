@@ -20,11 +20,13 @@ import com.yuccasoft.yuccascont.security.issuer.CertificateIssuer;
 import com.yuccasoft.yuccascont.security.issuer.LocalCertificateIssuer;
 import com.yuccasoft.yuccascont.security.key.DeviceKeyManager;
 import com.yuccasoft.yuccascont.security.key.DeviceKeyPair;
+import com.yuccasoft.yuccascont.security.key.SecurityKeyReference;
 import com.yuccasoft.yuccascont.security.storage.AndroidKeystoreStorage;
 
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -32,6 +34,9 @@ import java.util.concurrent.Executors;
 public final class SecurityInitializer {
     private static final String TAG = "YuccaSecurity";
     private static volatile SecurityInitializer instance;
+    private static volatile SecurityInitializer activeInstance;
+    private static final ConcurrentHashMap<String, SecurityInitializer> SCOPED_INSTANCES =
+            new ConcurrentHashMap<>();
 
     public interface Listener {
         void onStateChanged(SecurityInitializationState state);
@@ -40,6 +45,7 @@ public final class SecurityInitializer {
     }
 
     private final Context context;
+    private final SecurityKeyReference keyReference;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -53,7 +59,7 @@ public final class SecurityInitializer {
             synchronized (SecurityInitializer.class) {
                 current = instance;
                 if (current == null) {
-                    current = new SecurityInitializer(context.getApplicationContext());
+                    current = new SecurityInitializer(context.getApplicationContext(), null);
                     instance = current;
                 }
             }
@@ -61,8 +67,32 @@ public final class SecurityInitializer {
         return current;
     }
 
-    private SecurityInitializer(Context context) {
+    public static SecurityInitializer getInstance(Context context,
+                                                    SecurityKeyReference keyReference) {
+        if (keyReference == null) {
+            throw new IllegalArgumentException("keyReference is required");
+        }
+        Context applicationContext = context.getApplicationContext();
+        return SCOPED_INSTANCES.computeIfAbsent(keyReference.getValue(),
+                ignored -> new SecurityInitializer(applicationContext, keyReference));
+    }
+
+    public static SecurityInitializer getActiveInstance(Context context) {
+        SecurityInitializer current = activeInstance;
+        return current == null ? getInstance(context) : current;
+    }
+
+    public void activate() {
+        activeInstance = this;
+    }
+
+    private SecurityInitializer(Context context, SecurityKeyReference keyReference) {
         this.context = context;
+        this.keyReference = keyReference;
+    }
+
+    public SecurityKeyReference getKeyReference() {
+        return keyReference;
     }
 
     public SecurityInitializationState getState() {
@@ -101,7 +131,9 @@ public final class SecurityInitializer {
 
     private void performInitialization() {
         try {
-            AndroidKeystoreStorage storage = new AndroidKeystoreStorage(context.getNoBackupFilesDir());
+            AndroidKeystoreStorage storage = keyReference == null
+                    ? new AndroidKeystoreStorage(context.getNoBackupFilesDir())
+                    : new AndroidKeystoreStorage(context.getNoBackupFilesDir(), keyReference);
             DeviceKeyManager keyManager = new DeviceKeyManager(storage);
             boolean newIdentity = false;
             boolean existingIdentity = false;
@@ -132,7 +164,10 @@ public final class SecurityInitializer {
             boolean certificateIssued = false;
             if (chain.isEmpty()) {
                 transition(SecurityInitializationState.COLLECTING_DEVICE_INFO);
-                DeviceInformation information = new DeviceInformationProvider(context).collect(keyPair);
+                DeviceInformationProvider informationProvider = keyReference == null
+                        ? new DeviceInformationProvider(context)
+                        : new DeviceInformationProvider(context, keyReference);
+                DeviceInformation information = informationProvider.collect(keyPair);
                 transition(SecurityInitializationState.GENERATING_CSR);
                 CertificateRequest request = new CertificateManager().createRequest(keyPair, information);
                 transition(SecurityInitializationState.REQUESTING_CERTIFICATE);

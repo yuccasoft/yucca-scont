@@ -31,17 +31,73 @@ public final class AndroidKeystoreStorage implements SecurityStorage {
     private static final int MAX_CERTIFICATE_BYTES = 64 * 1024;
 
     private final File certificateFile;
+    private final String keyAlias;
+    private final boolean scoped;
 
     public AndroidKeystoreStorage(File noBackupDirectory) {
         certificateFile = new File(noBackupDirectory, CERTIFICATE_FILE);
+        keyAlias = KeyGenerationConfig.ALIAS;
+        scoped = false;
+    }
+
+    public AndroidKeystoreStorage(File noBackupDirectory, com.yuccasoft.yuccascont.security.key
+            .SecurityKeyReference keyReference) {
+        if (keyReference == null) {
+            throw new IllegalArgumentException("keyReference is required");
+        }
+        String scope = keyReference.toScopedHash();
+        certificateFile = new File(noBackupDirectory,
+                "device-certificate-chain-" + scope + ".bin");
+        keyAlias = KeyGenerationConfig.ALIAS + "." + scope;
+        scoped = true;
+    }
+
+    public String getKeyAlias() {
+        return keyAlias;
+    }
+
+    public File getCertificateFile() {
+        return certificateFile;
+    }
+
+    public boolean isScoped() {
+        return scoped;
+    }
+
+    public boolean hasCertificateChain() {
+        return certificateFile.isFile();
+    }
+
+    public boolean hasIdentity() throws SecurityException {
+        return hasDeviceKeyPair() || hasCertificateChain();
     }
 
     public boolean hasDeviceKeyPair() throws SecurityException {
         try {
-            return keyStore().containsAlias(KeyGenerationConfig.ALIAS);
+            return keyStore().containsAlias(keyAlias);
         } catch (GeneralSecurityException | IOException exception) {
             throw new SecurityException(SecurityException.Code.KEY_UNAVAILABLE,
                     "Unable to inspect Android Keystore", exception);
+        }
+    }
+
+    public void deleteIdentity() throws SecurityException {
+        if (!scoped) {
+            throw new SecurityException(SecurityException.Code.OPERATION_UNAVAILABLE,
+                    "Legacy device identity cannot be deleted");
+        }
+        try {
+            KeyStore store = keyStore();
+            if (store.containsAlias(keyAlias)) {
+                store.deleteEntry(keyAlias);
+            }
+        } catch (GeneralSecurityException | IOException exception) {
+            throw new SecurityException(SecurityException.Code.KEY_UNAVAILABLE,
+                    "Unable to delete device identity key", exception);
+        }
+        if (certificateFile.exists() && !certificateFile.delete()) {
+            throw new SecurityException(SecurityException.Code.CERTIFICATE_INVALID,
+                    "Unable to delete device certificate");
         }
     }
 
@@ -50,14 +106,14 @@ public final class AndroidKeystoreStorage implements SecurityStorage {
             KeyPairGenerator generator = KeyPairGenerator.getInstance(
                     KeyGenerationConfig.KEY_ALGORITHM, "AndroidKeyStore");
             generator.initialize(new KeyGenParameterSpec.Builder(
-                    KeyGenerationConfig.ALIAS,
+                    keyAlias,
                     KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
                     .setAlgorithmParameterSpec(new java.security.spec.ECGenParameterSpec("secp256r1"))
                     .setDigests(KeyProperties.DIGEST_SHA256)
                     .setKeySize(KeyGenerationConfig.KEY_SIZE_BITS)
                     .build());
             KeyPair pair = generator.generateKeyPair();
-            return new DeviceKeyPair(KeyGenerationConfig.ALIAS, pair.getPrivate(), pair.getPublic());
+            return new DeviceKeyPair(keyAlias, pair.getPrivate(), pair.getPublic());
         } catch (GeneralSecurityException exception) {
             throw new SecurityException(SecurityException.Code.KEY_UNAVAILABLE,
                     "Unable to create the device key in Android Keystore", exception);
@@ -67,13 +123,13 @@ public final class AndroidKeystoreStorage implements SecurityStorage {
     public DeviceKeyPair loadDeviceKeyPair() throws SecurityException {
         try {
             KeyStore store = keyStore();
-            KeyStore.Entry entry = store.getEntry(KeyGenerationConfig.ALIAS, null);
+            KeyStore.Entry entry = store.getEntry(keyAlias, null);
             if (!(entry instanceof KeyStore.PrivateKeyEntry)) {
                 throw new SecurityException(SecurityException.Code.KEY_NOT_FOUND,
                         "Device identity key is not available");
             }
             KeyStore.PrivateKeyEntry privateEntry = (KeyStore.PrivateKeyEntry) entry;
-            return new DeviceKeyPair(KeyGenerationConfig.ALIAS,
+            return new DeviceKeyPair(keyAlias,
                     privateEntry.getPrivateKey(), privateEntry.getCertificate().getPublicKey());
         } catch (UnrecoverableEntryException exception) {
             throw new SecurityException(SecurityException.Code.KEY_INVALIDATED,
@@ -122,7 +178,7 @@ public final class AndroidKeystoreStorage implements SecurityStorage {
             throw new SecurityException(SecurityException.Code.CERTIFICATE_INVALID,
                     "Certificate chain has an invalid length");
         }
-        File temporary = new File(certificateFile.getParentFile(), CERTIFICATE_FILE + ".tmp");
+        File temporary = new File(certificateFile.getParentFile(), certificateFile.getName() + ".tmp");
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream output = new DataOutputStream(bytes)) {

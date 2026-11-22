@@ -6,35 +6,7 @@
     android:background="?attr/colorSurface"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp">
-
-        <ImageButton
-            android:id="@+id/event_details_back"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/explore_event_back"
-            android:padding="12dp"
-            android:src="@drawable/ic_event_back"
-            android:tint="@color/startup_text" />
-
-        <TextView
-            android:id="@+id/event_details_category"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/startup_text"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+    <include layout="@layout/component_fragment_header" />
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/event_details_scroll"

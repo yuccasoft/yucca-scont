@@ -7,8 +7,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 
-import com.yuccasoft.yuccascont.MainActivity;
 import com.yuccasoft.yuccascont.R;
+import com.yuccasoft.yuccascont.feature.navigation.FragmentHeader;
 
 public final class EventSubmissionSuccessFragment extends Fragment {
     private static final String ARG_EVENT_ID = "event_id";
@@ -33,9 +33,11 @@ public final class EventSubmissionSuccessFragment extends Fragment {
         String eventId = arguments == null ? null : arguments.getString(ARG_EVENT_ID);
         boolean mockResult = arguments != null && arguments.getBoolean(ARG_MOCK_RESULT);
         TextView reference = view.findViewById(R.id.event_success_reference);
-        TextView title = view.findViewById(R.id.event_success_title);
         TextView body = view.findViewById(R.id.event_success_body);
-        title.setText(mockResult ? R.string.event_mock_success_title : R.string.event_success_title);
+        int titleResourceId = mockResult ? R.string.event_mock_success_title
+                : R.string.event_success_title;
+        FragmentHeader.bindSecondary(view, titleResourceId,
+                () -> requireActivity().getOnBackPressedDispatcher().onBackPressed());
         body.setText(mockResult ? R.string.event_mock_success_body : R.string.event_success_body);
         if (eventId != null && !eventId.isEmpty()) {
             reference.setText(getString(R.string.event_success_reference, eventId));
@@ -43,7 +45,5 @@ public final class EventSubmissionSuccessFragment extends Fragment {
         }
         view.findViewById(R.id.event_mock_success_notice)
                 .setVisibility(mockResult ? View.VISIBLE : View.GONE);
-        view.findViewById(R.id.event_success_back).setOnClickListener(ignored ->
-                ((MainActivity) requireActivity()).returnToExploreAfterSubmission());
     }
 }

@@ -23,35 +23,13 @@
         app:behavior_draggable="true"
         app:behavior_fitToContents="false"
         app:behavior_halfExpandedRatio="0.55"
-        app:behavior_peekHeight="190dp"
+        app:behavior_peekHeight="@dimen/fragment_header_height"
         app:behavior_saveFlags="all"
         app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
 
-        <LinearLayout
+        <include
             android:id="@+id/bottom_sheet_header"
-            android:layout_width="match_parent"
-            android:layout_height="72dp"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:paddingTop="8dp">
-
-            <View
-                android:id="@+id/bottom_sheet_handle"
-                android:layout_width="36dp"
-                android:layout_height="4dp"
-                android:background="@drawable/bottom_sheet_handle" />
-
-            <TextView
-                android:id="@+id/bottom_sheet_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:gravity="center"
-                android:text="@string/nav_explore"
-                android:textColor="@color/startup_text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            layout="@layout/component_fragment_header" />
 
         <FrameLayout
             android:id="@+id/section_content_host"
@@ -210,11 +188,15 @@
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/main_navigation"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="48dp"
         android:layout_gravity="bottom"
         android:background="?attr/colorSurface"
         android:elevation="20dp"
-        app:itemIconSize="24dp"
+        android:minHeight="48dp"
+        android:padding="0dp"
+        app:itemIconSize="32dp"
+        app:itemPaddingBottom="0dp"
+        app:itemPaddingTop="0dp"
         app:labelVisibilityMode="unlabeled"
         app:menu="@menu/main_navigation" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

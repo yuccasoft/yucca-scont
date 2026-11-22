@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import com.yuccasoft.yuccascont.security.key.DeviceKeyPair;
+import com.yuccasoft.yuccascont.security.key.SecurityKeyReference;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -15,9 +16,19 @@ public final class DeviceInformationProvider {
     private static final String PREFERENCES = "yuccasoft_device_identity";
     private static final String INSTALLATION_ID = "installation_id";
     private final Context context;
+    private final SecurityKeyReference keyReference;
 
     public DeviceInformationProvider(Context context) {
         this.context = context.getApplicationContext();
+        keyReference = null;
+    }
+
+    public DeviceInformationProvider(Context context, SecurityKeyReference keyReference) {
+        this.context = context.getApplicationContext();
+        if (keyReference == null) {
+            throw new IllegalArgumentException("keyReference is required");
+        }
+        this.keyReference = keyReference;
     }
 
     public DeviceInformation collect(DeviceKeyPair keyPair) {
@@ -42,12 +53,14 @@ public final class DeviceInformationProvider {
 
     private String installationId() {
         SharedPreferences preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
-        String existing = preferences.getString(INSTALLATION_ID, null);
+        String preferenceKey = keyReference == null ? INSTALLATION_ID
+                : INSTALLATION_ID + "_" + keyReference.toScopedHash();
+        String existing = preferences.getString(preferenceKey, null);
         if (existing != null) {
             return existing;
         }
         String created = UUID.randomUUID().toString();
-        preferences.edit().putString(INSTALLATION_ID, created).apply();
+        preferences.edit().putString(preferenceKey, created).apply();
         return created;
     }
 

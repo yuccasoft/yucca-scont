@@ -21,32 +21,7 @@
             android:paddingEnd="16dp"
             android:paddingBottom="28dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/business_header_title"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/business_your_community"
-                    android:textColor="@color/startup_text"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-
-                <ImageButton
-                    android:id="@+id/business_notifications_button"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="@drawable/contribution_action_icon_background"
-                    android:contentDescription="@string/business_open_notifications"
-                    android:padding="13dp"
-                    android:src="@drawable/ic_notification_bell"
-                    android:tint="@color/startup_primary" />
-            </LinearLayout>
+            <include layout="@layout/component_fragment_header" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"

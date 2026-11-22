@@ -90,7 +90,7 @@ public class ApplicationNavigationTest {
         assertNotNull(device.findObject(By.text(context.getString(
             R.string.business_visibility_notice))));
 
-        device.findObject(By.res(context.getPackageName(), "business_notifications_button")).click();
+        device.findObject(By.res(context.getPackageName(), "fragment_header_action")).click();
         assertNotNull(device.wait(Until.findObject(By.text(
             context.getString(R.string.notifications_title))), 10000));
         assertNotNull(device.findObject(By.text(context.getString(
@@ -125,7 +125,7 @@ public class ApplicationNavigationTest {
             "event_details_title")), 10000));
         assertNotNull(device.findObject(By.res(context.getPackageName(), "event_details_image")));
         assertNotNull(device.findObject(By.res(context.getPackageName(), "map_view")));
-        device.findObject(By.res(context.getPackageName(), "event_details_back")).click();
+        device.findObject(By.res(context.getPackageName(), "fragment_header_back")).click();
         assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
             "explore_feed_content")), 10000));
         assertTrue(device.findObjects(By.res(context.getPackageName(),
@@ -187,44 +187,92 @@ public class ApplicationNavigationTest {
         assertNotNull(device.findObject(By.res(context.getPackageName(), "map_attribution")));
         }
 
-        @Test
-        public void profileOpensSecurityManagementInsideSheet() {
+    @Test
+    public void activeProfileAccountOpensDetailsWithSecurityView() {
         device.findObject(By.res(context.getPackageName(), "nav_profile")).click();
-            expandSheet();
-        UiObject2 securityAction = device.wait(Until.findObject(By.res(context.getPackageName(),
-            "profile_security_button")), 10000);
-        assertNotNull(securityAction);
-        securityAction.click();
+        expandSheet();
+        UiObject2 activeAccount = device.wait(Until.findObject(By.res(context.getPackageName(),
+                "profile_current_account_card")), 10000);
+        assertNotNull(activeAccount);
+        activeAccount.click();
         assertNotNull(device.wait(Until.findObject(
-                By.res(context.getPackageName(), "security_screen_title")), 10000));
+                By.res(context.getPackageName(), "account_details_name")), 10000));
+        assertNotNull(device.findObject(By.res(context.getPackageName(), "account_details_id")));
         assertNotNull(device.findObject(By.res(context.getPackageName(), "security_status_details")));
+        device.pressBack();
+        assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
+                "profile_current_account_card")), 10000));
     }
 
     private void expandSheet() {
         Rect bounds = device.findObject(By.res(context.getPackageName(),
-                "bottom_sheet_handle")).getVisibleBounds();
+                "bottom_sheet_header")).getVisibleBounds();
         device.swipe(bounds.centerX(), bounds.centerY(), bounds.centerX(),
                 Math.max(140, bounds.centerY() - device.getDisplayHeight() / 2), 20);
         device.waitForIdle();
     }
 
     @Test
+    public void collapsedBottomSheetShowsOnlyStandardHeader() {
+        UiObject2 header = device.findObject(By.res(context.getPackageName(),
+                "bottom_sheet_header"));
+        UiObject2 content = device.findObject(By.res(context.getPackageName(),
+                "section_content_host"));
+        assertNotNull(header);
+        assertNotNull(content);
+        int expectedHeight = context.getResources()
+                .getDimensionPixelSize(R.dimen.fragment_header_height);
+        assertEquals(expectedHeight, header.getVisibleBounds().height());
+        assertEquals(0, content.getVisibleBounds().height());
+    }
+
+    @Test
+    public void navigationOpensCurrentSectionHalfAndNewSectionFully() {
+        UiObject2 header = device.findObject(By.res(context.getPackageName(),
+                "bottom_sheet_header"));
+        UiObject2 explore = device.findObject(By.res(context.getPackageName(), "nav_explore"));
+        UiObject2 profile = device.findObject(By.res(context.getPackageName(), "nav_profile"));
+        assertNotNull(header);
+        assertNotNull(explore);
+        assertNotNull(profile);
+
+        int collapsedTop = header.getVisibleBounds().top;
+        explore.click();
+        device.waitForIdle();
+        int halfExpandedTop = header.getVisibleBounds().top;
+        assertTrue(halfExpandedTop < collapsedTop);
+
+        explore.click();
+        device.waitForIdle();
+        assertEquals(halfExpandedTop, header.getVisibleBounds().top);
+
+        profile.click();
+        device.waitForIdle();
+        int expandedTop = header.getVisibleBounds().top;
+        assertTrue(expandedTop < halfExpandedTop);
+
+        profile.click();
+        device.waitForIdle();
+        assertEquals(expandedTop, header.getVisibleBounds().top);
+    }
+
+    @Test
     public void bottomSheetDragsAndBackCollapsesIt() {
-        UiObject2 handle = device.findObject(By.res(context.getPackageName(),
-                "bottom_sheet_handle"));
-        assertNotNull(handle);
-        Rect collapsedBounds = handle.getVisibleBounds();
+        UiObject2 header = device.findObject(By.res(context.getPackageName(),
+                "bottom_sheet_header"));
+        assertNotNull(header);
+        Rect collapsedBounds = header.getVisibleBounds();
         int centerX = collapsedBounds.centerX();
         int centerY = collapsedBounds.centerY();
         int expandedY = Math.max(140, centerY - device.getDisplayHeight() / 2);
         device.swipe(centerX, centerY, centerX, expandedY, 20);
         device.waitForIdle();
-        Rect expandedBounds = handle.getVisibleBounds();
+        Rect expandedBounds = header.getVisibleBounds();
         assertTrue(expandedBounds.top < collapsedBounds.top);
 
         device.pressBack();
         device.waitForIdle();
-        Rect recollapsedBounds = handle.getVisibleBounds();
+        Rect recollapsedBounds = header.getVisibleBounds();
         assertTrue(recollapsedBounds.top > expandedBounds.top);
     }
 
@@ -292,12 +340,12 @@ public class ApplicationNavigationTest {
         assertEquals(2, device.findObjects(By.res(context.getPackageName(),
             "event_message_text")).size());
 
-        device.findObject(By.res(context.getPackageName(), "event_send_button")).click();
+        device.findObject(By.res(context.getPackageName(), "fragment_header_action")).click();
         assertNotNull(device.wait(Until.findObject(By.text(
             context.getString(R.string.event_mock_success_title))), 10000));
         assertNotNull(device.findObject(By.text(context.getString(
             R.string.event_mock_success_notice))));
-        device.findObject(By.res(context.getPackageName(), "event_success_back")).click();
+        device.findObject(By.res(context.getPackageName(), "fragment_header_back")).click();
         assertNotNull(device.wait(Until.findObject(By.res(context.getPackageName(),
             "map_view")), 10000));
         assertTrue(device.findObject(By.res(context.getPackageName(), "nav_explore")).isSelected());

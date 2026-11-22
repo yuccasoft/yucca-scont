@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.button.MaterialButton;
 import com.yuccasoft.yuccascont.R;
+import com.yuccasoft.yuccascont.feature.navigation.FragmentHeader;
 import com.yuccasoft.yuccascont.feature.security.presentation.SecurityViewModel.Snapshot;
 import com.yuccasoft.yuccascont.notification.SecurityErrorRecord;
 import com.yuccasoft.yuccascont.notification.SecurityNotificationManager;
@@ -24,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 
 public final class SecurityFragment extends Fragment {
     private static final String ARG_ERROR_ID = "error_id";
+    private static final String ARG_EMBEDDED = "embedded";
     private SecurityViewModel viewModel;
     private TextView errorTitle;
     private TextView errorDescription;
@@ -47,9 +49,25 @@ public final class SecurityFragment extends Fragment {
         return fragment;
     }
 
+    public static SecurityFragment embedded() {
+        SecurityFragment fragment = new SecurityFragment();
+        Bundle arguments = new Bundle();
+        arguments.putBoolean(ARG_EMBEDDED, true);
+        fragment.setArguments(arguments);
+        return fragment;
+    }
+
     @Override
     public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         errorId = getArguments() == null ? null : getArguments().getString(ARG_ERROR_ID);
+        boolean embedded = getArguments() != null
+                && getArguments().getBoolean(ARG_EMBEDDED, false);
+        if (embedded) {
+            FragmentHeader.bindRoot(view, R.string.security_screen_title);
+        } else {
+            FragmentHeader.bindSecondary(view, R.string.security_screen_title,
+                    () -> requireActivity().getOnBackPressedDispatcher().onBackPressed());
+        }
         errorCard = view.findViewById(R.id.security_error_card);
         errorTitle = view.findViewById(R.id.security_error_title);
         errorDescription = view.findViewById(R.id.security_error_description);

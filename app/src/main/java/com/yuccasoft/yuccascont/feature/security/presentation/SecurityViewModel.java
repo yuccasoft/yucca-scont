@@ -7,6 +7,8 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
+import com.yuccasoft.yuccascont.feature.profile.data.SharedPreferencesProfileRepository;
+import com.yuccasoft.yuccascont.feature.profile.domain.Account;
 import com.yuccasoft.yuccascont.notification.SecurityErrorRecord;
 import com.yuccasoft.yuccascont.notification.SecurityErrorRepository;
 import com.yuccasoft.yuccascont.notification.SecurityNotificationManager;
@@ -18,6 +20,7 @@ import com.yuccasoft.yuccascont.security.initialization.SecurityInitializationSt
 import com.yuccasoft.yuccascont.security.initialization.SecurityInitializer;
 import com.yuccasoft.yuccascont.security.key.DeviceKeyManager;
 import com.yuccasoft.yuccascont.security.key.DeviceKeyPair;
+import com.yuccasoft.yuccascont.security.key.SecurityKeyReference;
 import com.yuccasoft.yuccascont.security.storage.AndroidKeystoreStorage;
 
 import java.security.MessageDigest;
@@ -32,8 +35,10 @@ import java.util.concurrent.Executors;
 
 public final class SecurityViewModel extends ViewModel {
     private final Context context;
-    private final SecurityInitializer initializer;
-    private final SecurityErrorRepository errors;
+    private SecurityInitializer initializer;
+    private SecurityKeyReference keyReference;
+    private SecurityErrorRepository errors;
+    private long bindingGeneration;
     private final SecurityNotificationManager notifications;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final MutableLiveData<Snapshot> snapshot = new MutableLiveData<>();
@@ -67,9 +72,8 @@ public final class SecurityViewModel extends ViewModel {
 
     public SecurityViewModel(Context context) {
         this.context = context.getApplicationContext();
-        initializer = SecurityInitializer.getInstance(this.context);
-        errors = new SecurityErrorRepository(this.context);
         notifications = new SecurityNotificationManager(this.context);
+        bindActiveSession();
     }
 
     public LiveData<Snapshot> getSnapshot() {
@@ -77,10 +81,12 @@ public final class SecurityViewModel extends ViewModel {
     }
 
     public void refresh() {
+        bindActiveSession();
         executor.execute(this::loadSnapshot);
     }
 
     public void retryInitialization() {
+        bindActiveSession();
         Snapshot current = snapshot.getValue();
         if (current != null && current.working) {
             return;
@@ -94,17 +100,58 @@ public final class SecurityViewModel extends ViewModel {
 
     @Override
     protected void onCleared() {
-        initializer.removeListener(listener);
+        SecurityInitializer bound = initializer;
+        if (bound != null) {
+            bound.removeListener(listener);
+        }
         executor.shutdownNow();
     }
 
+    private synchronized void bindActiveSession() {
+        SharedPreferencesProfileRepository profiles =
+                new SharedPreferencesProfileRepository(context);
+        Account activeAccount = profiles.getActiveAccount();
+        SecurityKeyReference nextReference = activeAccount != null
+                && !profiles.isLegacyAccount(activeAccount)
+                ? SecurityKeyReference.fromValue(activeAccount.getKey()) : null;
+        SecurityInitializer nextInitializer = nextReference == null
+                ? SecurityInitializer.getInstance(context)
+                : SecurityInitializer.getInstance(context, nextReference);
+        if (initializer == nextInitializer) {
+            return;
+        }
+        if (initializer != null) {
+            initializer.removeListener(listener);
+        }
+        initializer = nextInitializer;
+        keyReference = nextReference;
+        errors = nextReference == null ? new SecurityErrorRepository(context)
+                : new SecurityErrorRepository(context, nextReference);
+        bindingGeneration++;
+    }
+
     private void loadSnapshot() {
+        final SecurityInitializer boundInitializer;
+        final SecurityKeyReference boundReference;
+        final SecurityErrorRepository boundErrors;
+        final long generation;
+        synchronized (this) {
+            boundInitializer = initializer;
+            boundReference = keyReference;
+            boundErrors = errors;
+            generation = bindingGeneration;
+        }
         Snapshot loaded = new Snapshot();
-        loaded.initializationState = initializer.getState();
-        loaded.installationId = new DeviceInformationProvider(context).getInstallationId();
-        loaded.errorRecords = new ArrayList<>(errors.getUnresolved());
+        loaded.initializationState = boundInitializer.getState();
+        DeviceInformationProvider informationProvider = boundReference == null
+                ? new DeviceInformationProvider(context)
+                : new DeviceInformationProvider(context, boundReference);
+        loaded.installationId = informationProvider.getInstallationId();
+        loaded.errorRecords = new ArrayList<>(boundErrors.getUnresolved());
         try {
-            AndroidKeystoreStorage storage = new AndroidKeystoreStorage(context.getNoBackupFilesDir());
+            AndroidKeystoreStorage storage = boundReference == null
+                    ? new AndroidKeystoreStorage(context.getNoBackupFilesDir())
+                    : new AndroidKeystoreStorage(context.getNoBackupFilesDir(), boundReference);
             DeviceKeyManager manager = new DeviceKeyManager(storage);
             if (manager.hasDeviceKeyPair()) {
                 DeviceKeyPair pair = manager.loadDeviceKeyPair();
@@ -147,7 +194,7 @@ public final class SecurityViewModel extends ViewModel {
             loaded.diagnosticCode = "INITIALIZATION_FAILED";
         }
         try {
-            SecurityService service = initializer.getSecurityService();
+            SecurityService service = boundInitializer.getSecurityService();
             loaded.securityReady = service.isReady();
             if (loaded.securityReady) {
                 loaded.certificate = service.getDeviceCertificate();
@@ -158,7 +205,11 @@ public final class SecurityViewModel extends ViewModel {
         }
         Snapshot previous = snapshot.getValue();
         loaded.working = previous != null && previous.working;
-        snapshot.postValue(loaded);
+        synchronized (this) {
+            if (generation == bindingGeneration) {
+                snapshot.postValue(loaded);
+            }
+        }
     }
 
     private String fingerprint(byte[] encodedKey) throws Exception {

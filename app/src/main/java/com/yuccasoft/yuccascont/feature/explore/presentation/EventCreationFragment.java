@@ -6,9 +6,8 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 
-import com.google.android.material.button.MaterialButton;
-import com.yuccasoft.yuccascont.MainActivity;
 import com.yuccasoft.yuccascont.R;
+import com.yuccasoft.yuccascont.feature.navigation.FragmentHeader;
 
 public final class EventCreationFragment extends Fragment {
     public EventCreationFragment() {
@@ -17,7 +16,7 @@ public final class EventCreationFragment extends Fragment {
 
     @Override
     public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
-        MaterialButton back = view.findViewById(R.id.event_placeholder_back);
-        back.setOnClickListener(ignored -> requireActivity().getOnBackPressedDispatcher().onBackPressed());
+        FragmentHeader.bindSecondary(view, R.string.event_create,
+                () -> requireActivity().getOnBackPressedDispatcher().onBackPressed());
     }
 }

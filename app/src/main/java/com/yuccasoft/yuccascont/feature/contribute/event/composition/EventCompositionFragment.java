@@ -9,7 +9,6 @@ import android.provider.OpenableColumns;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -24,11 +23,11 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.yuccasoft.yuccascont.MainActivity;
 import com.yuccasoft.yuccascont.R;
 import com.yuccasoft.yuccascont.feature.contribute.event.model.EventAttachment;
 import com.yuccasoft.yuccascont.feature.contribute.event.model.EventSubmissionResult;
+import com.yuccasoft.yuccascont.feature.navigation.FragmentHeader;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,10 +45,8 @@ public final class EventCompositionFragment extends Fragment {
     private TextView emptyState;
     private View errorView;
     private TextView errorText;
-    private TextView titleView;
     private TextInputEditText messageInput;
-    private FloatingActionButton sendButton;
-    private ProgressBar sendProgress;
+    private View sendButton;
     private View addMessageButton;
     private View addAttachmentButton;
     private boolean navigatingToSuccess;
@@ -88,10 +85,17 @@ public final class EventCompositionFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(EventCompositionViewModel.class);
         viewModel.setEventType(eventType, eventTitle);
 
-        titleView = view.findViewById(R.id.composition_event_title);
+        FragmentHeader.bindSecondary(view,
+                eventTitle == null || eventTitle.trim().isEmpty()
+                        ? getString(R.string.event_unknown_type) : eventTitle,
+                () -> requireActivity().getOnBackPressedDispatcher().onBackPressed());
+        FragmentHeader.configureAction(view, R.drawable.ic_event_send, R.string.event_send,
+                ignored -> {
+                    addCurrentMessage();
+                    viewModel.submit();
+                });
         messageInput = view.findViewById(R.id.event_message_input);
-        sendButton = view.findViewById(R.id.event_send_button);
-        sendProgress = view.findViewById(R.id.event_send_progress);
+        sendButton = view.findViewById(R.id.fragment_header_action);
         errorView = view.findViewById(R.id.event_submission_error);
         errorText = view.findViewById(R.id.event_submission_error_text);
         emptyState = view.findViewById(R.id.event_message_empty);
@@ -100,8 +104,6 @@ public final class EventCompositionFragment extends Fragment {
         addMessageButton = view.findViewById(R.id.event_add_message);
         addAttachmentButton = view.findViewById(R.id.event_add_attachment);
 
-        titleView.setText(eventTitle == null || eventTitle.trim().isEmpty()
-                ? getString(R.string.event_unknown_type) : eventTitle);
         messageAdapter = new EventMessageAdapter();
         messageList.setLayoutManager(new LinearLayoutManager(requireContext()));
         messageList.setAdapter(messageAdapter);
@@ -126,14 +128,9 @@ public final class EventCompositionFragment extends Fragment {
             public void afterTextChanged(Editable value) {
             }
         });
-        view.findViewById(R.id.composition_back).setOnClickListener(ignored -> onBackRequested());
         addMessageButton.setOnClickListener(ignored -> addCurrentMessage());
         addAttachmentButton.setOnClickListener(ignored -> attachmentPicker.launch(
                 new String[] {"*/*"}));
-        sendButton.setOnClickListener(ignored -> {
-            addCurrentMessage();
-            viewModel.submit();
-        });
         view.findViewById(R.id.event_submission_retry).setOnClickListener(
             ignored -> viewModel.submit());
 
@@ -241,7 +238,11 @@ public final class EventCompositionFragment extends Fragment {
     }
 
     private void render(EventCompositionUiState state) {
-        titleView.setText(state.eventTitle == null || state.eventTitle.trim().isEmpty()
+        View view = getView();
+        if (view == null) {
+            return;
+        }
+        FragmentHeader.setTitle(view, state.eventTitle == null || state.eventTitle.trim().isEmpty()
                 ? getString(R.string.event_unknown_type) : state.eventTitle);
         messageAdapter.submitList(state.messages);
         emptyState.setVisibility(state.messages.isEmpty() ? View.VISIBLE : View.GONE);
@@ -252,8 +253,7 @@ public final class EventCompositionFragment extends Fragment {
         attachmentList.setVisibility(state.attachments.isEmpty() ? View.GONE : View.VISIBLE);
 
         sendButton.setEnabled(!state.submitting);
-        sendButton.setVisibility(state.submitting ? View.GONE : View.VISIBLE);
-        sendProgress.setVisibility(state.submitting ? View.VISIBLE : View.GONE);
+        FragmentHeader.setActionLoading(view, state.submitting);
         addMessageButton.setEnabled(!state.submitting);
         addAttachmentButton.setEnabled(!state.submitting);
         messageInput.setEnabled(!state.submitting);
