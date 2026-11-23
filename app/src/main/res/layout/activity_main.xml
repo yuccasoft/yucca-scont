@@ -199,4 +199,11 @@
         app:itemPaddingTop="0dp"
         app:labelVisibilityMode="unlabeled"
         app:menu="@menu/main_navigation" />
+
+    <include
+        android:id="@+id/presentation_overlay"
+        layout="@layout/component_presentation_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="40dp" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

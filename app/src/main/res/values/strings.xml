@@ -276,4 +276,8 @@ Remaining days: %6$d · Chain certificates: %7$d</string>
     <string name="event_placeholder">Event creation will be available in a future update.</string>
     <string name="back_to_explore">Back to Explore</string>
     <string name="open_settings">Settings</string>
+    <string name="presentation_continue">Continue</string>
+    <string name="presentation_dismiss">Dismiss presentation</string>
+    <string name="presentation_animation_description">Presentation character animation</string>
+    <string name="presentation_badge_description">%1$s has a pending item</string>
 </resources>

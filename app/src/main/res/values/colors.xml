@@ -16,4 +16,9 @@
     <color name="map_placeholder_start">#E4EEE6</color>
     <color name="map_placeholder_middle">#D8E6DD</color>
     <color name="map_placeholder_end">#EEF0E4</color>
+    <color name="presentation_scrim">#590B1015</color>
+    <color name="presentation_panel_surface">#E6262B33</color>
+    <color name="presentation_panel_outline">#59FFFFFF</color>
+    <color name="presentation_secondary_text">#E0E5E9</color>
+    <color name="presentation_badge">#D32F2F</color>
 </resources>

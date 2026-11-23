@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.location.Location;
 import android.net.Uri;
 import android.os.Build;
@@ -27,6 +29,8 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.yuccasoft.yuccascont.animation.AndroidAnimationRepositoryFactory;
+import com.yuccasoft.yuccascont.animation.AnimationAssetRepository;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.ExploreMapController;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapConfiguration;
 import com.yuccasoft.yuccascont.feature.explore.presentation.map.MapLocationController;
@@ -54,9 +58,17 @@ import com.yuccasoft.yuccascont.main.MainSection;
 import com.yuccasoft.yuccascont.notification.SecurityErrorRecord;
 import com.yuccasoft.yuccascont.notification.SecurityErrorRepository;
 import com.yuccasoft.yuccascont.notification.SecurityNotificationManager;
+import com.yuccasoft.yuccascont.presentation.queue.PresentationViewModel;
+import com.yuccasoft.yuccascont.presentation.queue.domain.PresentationRequest;
+import com.yuccasoft.yuccascont.ui.animation.LottieAnimationRenderer;
+import com.yuccasoft.yuccascont.ui.animation.PresentationAnimationRegistry;
+import com.yuccasoft.yuccascont.ui.overlay.MainPresentationOverlayHost;
 
 import org.maplibre.android.maps.MapView;
 
+import org.json.JSONObject;
+
+import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends FragmentActivity {
@@ -84,6 +96,11 @@ public class MainActivity extends FragmentActivity {
     private FrameLayout mapContainer;
     private FrameLayout sectionContentHost;
     private FrameLayout eventWorkflowHost;
+    private View presentationOverlay;
+    private MainPresentationOverlayHost presentationOverlayHost;
+    private PresentationAnimationRegistry presentationAnimationRegistry;
+    private AnimationAssetRepository animationAssetRepository;
+    private PresentationViewModel presentationViewModel;
     private TextView mapAttribution;
     private MapView mapView;
     private ExploreMapController mapController;
@@ -95,6 +112,11 @@ public class MainActivity extends FragmentActivity {
     private Account activeAccount;
     private boolean securityVisible;
     private boolean eventWorkflowVisible;
+    private boolean accountLoading;
+    private boolean foreground;
+    private boolean presentationOverlayAttached;
+    private final List<View> presentationBlurredViews = new ArrayList<>();
+    private int bottomSheetState = BottomSheetBehavior.STATE_COLLAPSED;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -115,24 +137,89 @@ public class MainActivity extends FragmentActivity {
         bottomSheetHeader = findViewById(R.id.bottom_sheet_header);
         mapControls = findViewById(R.id.map_controls);
         eventWorkflowHost = findViewById(R.id.event_workflow_host);
+        presentationOverlay = findViewById(R.id.presentation_overlay);
+        animationAssetRepository = AndroidAnimationRepositoryFactory.create(this);
+        presentationAnimationRegistry = new PresentationAnimationRegistry(
+                animationAssetRepository,
+                new LottieAnimationRenderer());
+        presentationOverlayHost = new MainPresentationOverlayHost(
+                presentationOverlay,
+                presentationAnimationRegistry,
+                new MainPresentationOverlayHost.Callbacks() {
+                    @Override
+                    public void onDisplayed(String id) {
+                        presentationViewModel.presentationDisplayed(id);
+                    }
+
+                    @Override
+                    public void onAcknowledged(String id) {
+                        presentationViewModel.acknowledge(id);
+                    }
+
+                    @Override
+                    public void onCompleted(String id) {
+                        presentationViewModel.completeWithoutAcknowledgement(id);
+                    }
+
+                    @Override
+                    public void onCancelled(String id) {
+                        presentationViewModel.cancel(id);
+                    }
+
+                    @Override
+                    public void onFailed(String id) {
+                        presentationViewModel.fail(id);
+                    }
+
+                    @Override
+                    public void onVisibilityChanged(boolean visible) {
+                        setPresentationBlurEnabled(visible);
+                    }
+                });
+        presentationViewModel = new ViewModelProvider(this).get(PresentationViewModel.class);
+        presentationViewModel.getCurrentPresentation().observe(this, item -> {
+            keepPresentationAboveApp();
+            if (item == null) {
+                presentationOverlayHost.clear();
+            } else {
+                presentationOverlayHost.present(item);
+                presentationOverlay.post(() -> keepPresentationAboveApp());
+            }
+        });
+        presentationOverlay.addOnAttachStateChangeListener(
+                new View.OnAttachStateChangeListener() {
+                    @Override
+                    public void onViewAttachedToWindow(View view) {
+                        presentationOverlayAttached = true;
+                        updatePresentationContext();
+                    }
+
+                    @Override
+                    public void onViewDetachedFromWindow(View view) {
+                        presentationOverlayAttached = false;
+                        updatePresentationContext();
+                    }
+                });
 
         bottomSheetController = new MainBottomSheetController(this,
                 findViewById(R.id.main_bottom_sheet), sectionContent,
                 this::onContributionActionSelected, savedInstanceState);
         navigationController = new MainNavigationController(navigation, this::onSectionSelected);
+        presentationViewModel.getBadges().observe(this, navigationController::setBadges);
         navigation.setSelectedItemId(bottomSheetController.getSelectedSection()
                 .getNavigationItemId());
         ProfileViewModel profileViewModel = new ViewModelProvider(this).get(ProfileViewModel.class);
         profileViewModel.getState().observe(this, this::applyFeatureAccess);
         navigation.setElevation(dp(20));
         navigation.addOnLayoutChangeListener((view, left, top, right, bottom,
-                                               oldLeft, oldTop, oldRight, oldBottom) ->
-                keepNavigationAboveSheet());
+                oldLeft, oldTop, oldRight, oldBottom) -> keepNavigationAboveSheet());
         bottomSheetController.getBehavior().addBottomSheetCallback(
                 new BottomSheetBehavior.BottomSheetCallback() {
                     @Override
                     public void onStateChanged(View sheet, int newState) {
+                        bottomSheetState = newState;
                         keepNavigationAboveSheet();
+                        updatePresentationContext();
                     }
 
                     @Override
@@ -175,7 +262,7 @@ public class MainActivity extends FragmentActivity {
         securityVisible = savedInstanceState != null
                 && savedInstanceState.getBoolean(STATE_SECURITY_VISIBLE, false);
         eventWorkflowVisible = savedInstanceState != null
-            && savedInstanceState.getBoolean(STATE_EVENT_WORKFLOW_VISIBLE, false);
+                && savedInstanceState.getBoolean(STATE_EVENT_WORKFLOW_VISIBLE, false);
         setEventWorkflowVisibility(eventWorkflowVisible && !securityVisible);
         if (securityVisible) {
             sectionContent.setVisibility(View.GONE);
@@ -198,11 +285,15 @@ public class MainActivity extends FragmentActivity {
         }
         installBackBehavior();
         requestNotificationPermissionOnce();
+        enqueueEntryAnimation(savedInstanceState);
+        updatePresentationContext();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        foreground = true;
+        updatePresentationContext();
         if (mapController != null) {
             mapController.onResume();
         }
@@ -222,6 +313,9 @@ public class MainActivity extends FragmentActivity {
 
     @Override
     protected void onPause() {
+        foreground = false;
+        updatePresentationContext();
+        presentationViewModel.dismissVisual();
         if (mapController != null) {
             mapController.onPause();
         }
@@ -262,12 +356,21 @@ public class MainActivity extends FragmentActivity {
 
     @Override
     protected void onDestroy() {
+        setPresentationBlurEnabled(false);
         if (locationController != null) {
             locationController.stop();
         }
         if (mapController != null) {
             mapController.onDestroy();
             mapController = null;
+        }
+        if (presentationAnimationRegistry != null) {
+            presentationAnimationRegistry.shutdown();
+            presentationAnimationRegistry = null;
+        }
+        if (animationAssetRepository != null) {
+            animationAssetRepository.shutdown();
+            animationAssetRepository = null;
         }
         mapView = null;
         super.onDestroy();
@@ -315,7 +418,8 @@ public class MainActivity extends FragmentActivity {
         getSupportFragmentManager().beginTransaction()
                 .replace(R.id.event_workflow_host,
                         EventSubmissionSuccessFragment.newInstance(result.getEventId(),
-                                result.isMockResult()), "event_submission_success")
+                                result.isMockResult()),
+                        "event_submission_success")
                 .commit();
     }
 
@@ -340,6 +444,7 @@ public class MainActivity extends FragmentActivity {
                 .replace(R.id.security_fragment_host, SecurityFragment.forError(errorId), "security")
                 .commit();
         bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+        updatePresentationContext();
     }
 
     public void openAccountDetails(Account account) {
@@ -355,6 +460,7 @@ public class MainActivity extends FragmentActivity {
                         AccountDetailsFragment.forAccount(account.getId()), "account_details")
                 .commit();
         bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+        updatePresentationContext();
     }
 
     public void openAddAccount() {
@@ -416,6 +522,7 @@ public class MainActivity extends FragmentActivity {
         boolean isNewSection = previousSection != section;
         closeSecurity();
         bottomSheetController.showSection(section, true);
+        updatePresentationContext();
         int state = bottomSheetController.getBehavior().getState();
         if (isNewSection) {
             bottomSheetController.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
@@ -453,6 +560,49 @@ public class MainActivity extends FragmentActivity {
                 sheet.setLayoutParams(params);
             }
         }
+        keepPresentationAboveApp();
+    }
+
+    private void setPresentationBlurEnabled(boolean enabled) {
+        if (!enabled) {
+            for (View view : presentationBlurredViews) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    view.setRenderEffect(null);
+                }
+            }
+            presentationBlurredViews.clear();
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || presentationOverlay == null
+                || !presentationBlurredViews.isEmpty()
+                || !(presentationOverlay.getParent() instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup appContent = (ViewGroup) presentationOverlay.getParent();
+        RenderEffect blurEffect = RenderEffect.createBlurEffect(
+                dp(12), dp(12), Shader.TileMode.CLAMP);
+        for (int index = 0; index < appContent.getChildCount(); index++) {
+            View child = appContent.getChildAt(index);
+            if (child != presentationOverlay) {
+                child.setRenderEffect(blurEffect);
+                presentationBlurredViews.add(child);
+            }
+        }
+    }
+
+    private void keepPresentationAboveApp() {
+        if (presentationOverlay == null) {
+            return;
+        }
+        presentationOverlay.setTranslationZ(dp(100));
+        if (presentationOverlay.getParent() instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup) presentationOverlay.getParent();
+            if (parent.getChildAt(parent.getChildCount() - 1) != presentationOverlay) {
+                presentationOverlay.bringToFront();
+            }
+        }
+        presentationOverlay.invalidate();
     }
 
     private void onContributionActionSelected(ContributionAction action) {
@@ -461,12 +611,56 @@ public class MainActivity extends FragmentActivity {
 
     private void applyFeatureAccess(ProfileUiState state) {
         activeAccount = state == null ? null : state.getActiveAccount();
+        accountLoading = state != null && state.getStatus() == ProfileUiState.Status.LOADING;
+        updatePresentationContext();
         for (MainSection section : MainSection.values()) {
             navigationController.setSectionAvailable(section, canAccess(section));
         }
         if (!canAccess(bottomSheetController.getSelectedSection())) {
             fallbackToExplore();
         }
+    }
+
+    private void enqueueEntryAnimation(Bundle savedInstanceState) {
+        if (savedInstanceState != null) {
+            return;
+        }
+        try {
+            String payload = new JSONObject()
+                    .put("title", getString(R.string.welcome_message))
+                    .put("body", getString(R.string.startup_tagline))
+                    .put("dismissible", true)
+                    .toString();
+            presentationViewModel.enqueueNotification(
+                    PresentationRequest.notification(payload)
+                            .animationId("yucca.character.yay")
+                            .acknowledgementRequired(true)
+                            .autoComplete(true)
+                            .badge(true)
+                            .priority(Integer.MAX_VALUE)
+                            .build());
+        } catch (org.json.JSONException exception) {
+            return;
+        }
+    }
+
+    private void updatePresentationContext() {
+        keepPresentationAboveApp();
+        if (presentationViewModel == null || bottomSheetController == null) {
+            return;
+        }
+        boolean rootVisible = mainBottomSheet != null
+                && mainBottomSheet.getVisibility() == View.VISIBLE
+                && bottomSheetState != BottomSheetBehavior.STATE_COLLAPSED
+                && bottomSheetState != BottomSheetBehavior.STATE_HIDDEN;
+        boolean securityWarningVisible = warningCard != null
+                && warningCard.getVisibility() == View.VISIBLE;
+        boolean safe = !securityVisible && !eventWorkflowVisible && !securityWarningVisible;
+        String accountId = activeAccount == null ? null : activeAccount.getId();
+        presentationViewModel.updateContext(
+                bottomSheetController.getSelectedSection().name(), accountId,
+                accountLoading, rootVisible, foreground, safe,
+                presentationOverlayAttached);
     }
 
     private boolean canAccess(MainSection section) {
@@ -499,6 +693,7 @@ public class MainActivity extends FragmentActivity {
         } else {
             updateWarning();
         }
+        updatePresentationContext();
     }
 
     private void removeEventWorkflowFragment() {
@@ -546,12 +741,17 @@ public class MainActivity extends FragmentActivity {
             resumeEventWorkflowFragment();
             setEventWorkflowVisibility(true);
         }
+        updatePresentationContext();
     }
 
     private void installBackBehavior() {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (presentationOverlayHost != null && presentationOverlayHost.isVisible()) {
+                    presentationOverlayHost.handleBack();
+                    return;
+                }
                 if (securityVisible) {
                     closeSecurity();
                     return;
@@ -567,8 +767,8 @@ public class MainActivity extends FragmentActivity {
                     } else if (flow instanceof AnonymousAccountCreationFragment) {
                         AccountCreationUiState creationState = new ViewModelProvider(MainActivity.this)
                                 .get(ProfileViewModel.class).getCreationState().getValue();
-                        if (creationState == null || creationState.getStatus()
-                                != AccountCreationUiState.Status.SUBMITTING) {
+                        if (creationState == null
+                                || creationState.getStatus() != AccountCreationUiState.Status.SUBMITTING) {
                             showAccountCreationSelection();
                         }
                     } else if (flow instanceof ImportAccountCreationFragment
@@ -678,8 +878,7 @@ public class MainActivity extends FragmentActivity {
         }
         new MaterialAlertDialogBuilder(this)
                 .setMessage(R.string.location_permission_rationale)
-                .setPositiveButton(R.string.location_continue, (dialog, which) ->
-                        launchLocationPermissionRequest())
+                .setPositiveButton(R.string.location_continue, (dialog, which) -> launchLocationPermissionRequest())
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
@@ -687,8 +886,8 @@ public class MainActivity extends FragmentActivity {
     private void launchLocationPermissionRequest() {
         getSharedPreferences(LOCATION_PREFS, MODE_PRIVATE).edit()
                 .putBoolean(LOCATION_REQUESTED_BEFORE, true).apply();
-        locationPermissionLauncher.launch(new String[] {Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION});
+        locationPermissionLauncher.launch(new String[] { Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION });
     }
 
     private boolean shouldShowLocationRationale() {
@@ -698,7 +897,7 @@ public class MainActivity extends FragmentActivity {
 
     private void showLocationDenied(boolean canRequestAgain) {
         Snackbar snackbar = Snackbar.make(findViewById(R.id.main_coordinator),
-            R.string.location_permission_denied, Snackbar.LENGTH_LONG);
+                R.string.location_permission_denied, Snackbar.LENGTH_LONG);
         if (!canRequestAgain) {
             snackbar.setAction(R.string.open_settings, ignored -> openAppSettings());
         }
@@ -738,18 +937,20 @@ public class MainActivity extends FragmentActivity {
         boolean permissionBlocked = !notificationsAllowed;
         if (unresolved.isEmpty() && !permissionBlocked) {
             warningCard.setVisibility(View.GONE);
+            updatePresentationContext();
             return;
         }
         warningCard.setVisibility(View.VISIBLE);
         warningText.setText(!unresolved.isEmpty() && notificationsAllowed ? R.string.security_warning
                 : R.string.security_notification_permission_warning);
         notificationSettingsAction.setVisibility(notificationsAllowed ? View.GONE : View.VISIBLE);
+        updatePresentationContext();
     }
 
     private void requestNotificationPermissionOnce() {
         if (Build.VERSION.SDK_INT < 33
-                || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                || ContextCompat.checkSelfPermission(this,
+                        Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return;
         }
         SharedPreferences preferences = getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE);

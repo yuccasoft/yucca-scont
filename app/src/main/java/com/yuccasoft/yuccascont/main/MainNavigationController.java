@@ -2,9 +2,15 @@ package com.yuccasoft.yuccascont.main;
 
 import android.view.MenuItem;
 
+import androidx.core.content.ContextCompat;
+import androidx.core.view.MenuItemCompat;
+
+import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.yuccasoft.yuccascont.R;
 
 import java.util.EnumSet;
+import java.util.Map;
 
 public final class MainNavigationController {
     public interface Listener {
@@ -55,6 +61,36 @@ public final class MainNavigationController {
             availableSections.add(section);
         } else {
             availableSections.remove(section);
+        }
+    }
+
+    public void setBadges(Map<String, Boolean> badges) {
+        if (badges == null) {
+            badges = java.util.Collections.emptyMap();
+        }
+        int badgeColor = ContextCompat.getColor(navigation.getContext(),
+                R.color.presentation_badge);
+        for (MainSection section : MainSection.values()) {
+            boolean visible = Boolean.TRUE.equals(badges.get(section.name()));
+            if (visible) {
+                BadgeDrawable badge = navigation.getOrCreateBadge(section.getNavigationItemId());
+                badge.setBackgroundColor(badgeColor);
+                badge.setVisible(true);
+                CharSequence title = navigation.getResources().getText(section.getTitleResourceId());
+                badge.setContentDescriptionNumberless(
+                        navigation.getResources().getString(
+                                R.string.presentation_badge_description, title));
+            } else {
+                navigation.removeBadge(section.getNavigationItemId());
+            }
+            MenuItem item = navigation.getMenu().findItem(section.getNavigationItemId());
+            if (item != null) {
+                CharSequence title = navigation.getResources().getText(section.getTitleResourceId());
+                MenuItemCompat.setContentDescription(item, visible
+                        ? navigation.getResources().getString(
+                                R.string.presentation_badge_description, title)
+                        : title);
+            }
         }
     }
 

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="fragment_header_height">64dp</dimen>
+    <dimen name="presentation_overlay_margin">24dp</dimen>
+    <dimen name="presentation_overlay_max_width">420dp</dimen>
+    <dimen name="presentation_animation_width">128dp</dimen>
+    <dimen name="presentation_animation_height">128dp</dimen>
 </resources>
