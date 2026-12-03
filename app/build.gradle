@@ -33,6 +33,7 @@ dependencies {
     implementation 'androidx.fragment:fragment:1.8.9'
     implementation 'androidx.lifecycle:lifecycle-livedata:2.9.4'
     implementation 'androidx.lifecycle:lifecycle-viewmodel:2.9.4'
+    implementation 'androidx.startup:startup-runtime:1.2.0'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     implementation 'com.google.android.material:material:1.13.0'
     implementation 'com.airbnb.android:lottie:6.6.0'

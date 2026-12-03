@@ -8,7 +8,8 @@
 		"gradle.debug": false,
 		"gradle.autoDetect": "on",
 		"gradle.nestedProjects": false,
-		"workbench.browser.dataStorage": "workspace"
+		"workbench.browser.dataStorage": "workspace",
+		"java.configuration.updateBuildConfiguration": "interactive"
 	},
 	"extensions": {
 		"recommendations": [
